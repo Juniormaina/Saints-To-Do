@@ -1,0 +1,35 @@
+{
+  "name": "saints-todo",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20.19.0",
+    "npm": ">=9.0.0"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.1"
+    }
+  },
+  "scripts": {
+    "dev:web": "npm run dev --workspace @saints/web",
+    "dev:api": "npm run start:dev --workspace @saints/api",
+    "build": "npm run build --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
+    "test:e2e": "npm run test:e2e --workspace @saints/api",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "db:generate": "npm run db:generate --workspace @saints/api",
+    "db:migrate": "npm run db:migrate --workspace @saints/api",
+    "db:studio": "npm run db:studio --workspace @saints/api"
+  },
+  "devDependencies": {
+    "prettier": "^3.4.2"
+  }
+}
