@@ -130,6 +130,24 @@ GitHub by a repository administrator.
 
 ## Deployment
 
-The application is not deployed yet. The team will choose a hosting platform
-and document the production configuration, database, and deployment process
-when deployment work begins. Never use local example credentials in production.
+To prepare the judge account, set `JUDGES_PASSWORD` in the deployment
+environment's secret manager. The password must be 12–128 characters. From
+`apps/api`, run the migration and seed commands against the production
+`DATABASE_URL`:
+
+```bash
+npm run db:migrate:deploy
+npx prisma db seed
+```
+
+The seed can be repeated: it upserts `judges@example.com`, hashes the supplied
+password with Argon2id, and refreshes the `Judge's Demo List` with one completed
+and one open item. Reseeding replaces the items in that demo list. Do not put
+the password in source control or command history.
+
+The hosting platform has not been selected, so a live deployment cannot be
+configured from this repository alone. Configure the platform to serve the API
+over HTTPS, set `NODE_ENV=production`, `DATABASE_URL`, `WEB_ORIGIN`, and an
+appropriate `TRUST_PROXY_HOPS`, then run `prisma migrate deploy` during release.
+Production cookies use the `__Host-session` name and require HTTPS. Never use
+local example credentials in production.
