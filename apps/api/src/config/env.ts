@@ -11,7 +11,7 @@ const environmentSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
     .default('development'),
-  DATABASE_URL: z.url().optional(),
+  DATABASE_URL: z.url(),
 });
 
 const result = environmentSchema.safeParse(process.env);
