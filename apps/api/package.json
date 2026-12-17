@@ -7,16 +7,16 @@
   "license": "UNLICENSED",
   "scripts": {
     "build": "npm run db:generate && nest build",
-    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"prisma/**/*.prisma\"",
+    "format": "dotenv -e ../../.env -- prisma format --schema prisma/schema.prisma && prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "dotenv -e ../../.env -- nest start",
     "start:dev": "dotenv -e ../../.env -- nest start --watch",
     "start:debug": "dotenv -e ../../.env -- nest start --debug --watch",
     "start:prod": "node dist/main.js",
     "lint": "oxlint src/ test/",
-    "test": "dotenv -e ../../.env -- jest",
-    "test:watch": "dotenv -e ../../.env -- jest --watch",
-    "test:cov": "dotenv -e ../../.env -- jest --coverage",
-    "test:e2e": "dotenv -e ../../.env -- jest --config ./test/jest-e2e.json",
+    "test": "npm run db:test:migrate && NODE_ENV=test dotenv -e ../../.env -- vitest run --config vitest.config.mts",
+    "test:watch": "NODE_ENV=test dotenv -e ../../.env -- vitest --config vitest.config.mts",
+    "test:e2e": "npm run db:test:migrate && NODE_ENV=test dotenv -e ../../.env -- vitest run --config vitest.config.mts test",
+    "db:test:migrate": "NODE_ENV=test dotenv -e ../../.env -- prisma migrate deploy --schema prisma/schema.prisma",
     "db:generate": "dotenv -e ../../.env -- prisma generate --schema prisma/schema.prisma",
     "db:migrate": "dotenv -e ../../.env -- prisma migrate dev --schema prisma/schema.prisma",
     "db:studio": "dotenv -e ../../.env -- prisma studio --schema prisma/schema.prisma"
@@ -27,6 +27,11 @@
     "@nestjs/platform-express": "11.2.14",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "argon2": "0.45.3",
+    "cookie-parser": "1.4.7",
+    "express": "5.2.1",
+    "express-rate-limit": "8.7.6",
+    "helmet": "8.3.0",
     "pg": "8.23.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
@@ -35,36 +40,17 @@
   "devDependencies": {
     "@nestjs/cli": "11.0.24",
     "@nestjs/schematics": "11.1.0",
-    "@nestjs/testing": "11.2.14",
+    "@types/cookie-parser": "1.4.10",
     "@types/express": "5.0.6",
-    "@types/jest": "29.5.14",
     "@types/node": "22.20.8",
     "@types/pg": "8.23.1",
     "@types/supertest": "7.2.1",
     "dotenv-cli": "8.0.0",
-    "jest": "29.7.0",
     "oxlint": "1.98.0",
     "prisma": "7.10.1",
     "source-map-support": "0.5.21",
     "supertest": "7.3.2",
-    "ts-jest": "29.4.15",
-    "typescript": "5.9.3"
-  },
-  "jest": {
-    "moduleFileExtensions": [
-      "js",
-      "json",
-      "ts"
-    ],
-    "rootDir": ".",
-    "testRegex": ".*\\.spec\\.ts$",
-    "transform": {
-      "^.+\\.(t|j)s$": "ts-jest"
-    },
-    "collectCoverageFrom": [
-      "src/**/*.(t|j)s"
-    ],
-    "coverageDirectory": "./coverage",
-    "testEnvironment": "node"
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
   }
 }

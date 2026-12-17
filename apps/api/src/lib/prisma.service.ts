@@ -8,7 +8,7 @@ import { env } from '../config/env';
 export class PrismaService extends PrismaClient implements OnModuleDestroy {
   constructor() {
     const adapter = new PrismaPg({
-      connectionString: env.DATABASE_URL,
+      connectionString: getDatabaseUrl(),
       max: 10,
       connectionTimeoutMillis: 5_000,
     });
@@ -18,4 +18,15 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
   async onModuleDestroy(): Promise<void> {
     await this.$disconnect();
   }
+}
+
+function getDatabaseUrl(): string {
+  if (env.NODE_ENV === 'test') {
+    if (!env.TEST_DATABASE_URL) {
+      throw new Error('TEST_DATABASE_URL is required when NODE_ENV=test.');
+    }
+    return env.TEST_DATABASE_URL;
+  }
+
+  return env.DATABASE_URL;
 }
