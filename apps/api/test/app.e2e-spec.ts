@@ -30,7 +30,7 @@ async function createOwnedList(
   app: INestApplication,
   prisma: PrismaService,
   email: string,
-): Promise<{ cookie: string; listId: string }> {
+): Promise<{ cookie: string; listId: string; userId: string }> {
   const registration = await request(app.getHttpServer())
     .post('/api/auth/register')
     .set('Origin', webOrigin)
@@ -40,7 +40,11 @@ async function createOwnedList(
     data: { name: 'Item tests', userId: registration.body.id },
   });
 
-  return { cookie: cookiePair(registration), listId: list.id };
+  return {
+    cookie: cookiePair(registration),
+    listId: list.id,
+    userId: registration.body.id as string,
+  };
 }
 
 describe('AppController (e2e)', () => {
@@ -447,6 +451,111 @@ describe('AppController (e2e)', () => {
       .set('Origin', webOrigin)
       .set('Cookie', cookie)
       .expect(404);
+  });
+
+  it('isolates list and item reads and mutations between two users', async () => {
+    const userA = await createOwnedList(app, prisma, 'isolation-a@example.com');
+    const userB = await createOwnedList(app, prisma, 'isolation-b@example.com');
+    const userBList = await prisma.list.update({
+      where: { id: userB.listId },
+      data: { name: 'B private list' },
+    });
+    const userBItem = await prisma.item.create({
+      data: { text: 'B private item', listId: userB.listId },
+    });
+
+    const userALists = await request(app.getHttpServer())
+      .get('/api/lists')
+      .set('Cookie', userA.cookie)
+      .expect(200);
+    expect(userALists.body.map((list: { id: string }) => list.id)).toEqual([
+      userA.listId,
+    ]);
+
+    await request(app.getHttpServer())
+      .get(`/api/lists/${userB.listId}/items`)
+      .set('Cookie', userA.cookie)
+      .expect(404);
+    await request(app.getHttpServer())
+      .post(`/api/lists/${userB.listId}/items`)
+      .set('Origin', webOrigin)
+      .set('Cookie', userA.cookie)
+      .send({ text: 'Attempted cross-user item' })
+      .expect(404);
+    await request(app.getHttpServer())
+      .patch(`/api/lists/${userB.listId}`)
+      .set('Origin', webOrigin)
+      .set('Cookie', userA.cookie)
+      .send({ name: 'Hijacked list' })
+      .expect(404);
+    await request(app.getHttpServer())
+      .delete(`/api/lists/${userB.listId}`)
+      .set('Origin', webOrigin)
+      .set('Cookie', userA.cookie)
+      .expect(404);
+    await request(app.getHttpServer())
+      .patch(`/api/items/${userBItem.id}`)
+      .set('Origin', webOrigin)
+      .set('Cookie', userA.cookie)
+      .send({ text: 'Hijacked item' })
+      .expect(404);
+    await request(app.getHttpServer())
+      .delete(`/api/items/${userBItem.id}`)
+      .set('Origin', webOrigin)
+      .set('Cookie', userA.cookie)
+      .expect(404);
+
+    expect(
+      await prisma.list.findUnique({ where: { id: userB.listId } }),
+    ).toMatchObject({ name: userBList.name, userId: userB.userId });
+    expect(
+      await prisma.item.findUnique({ where: { id: userBItem.id } }),
+    ).toMatchObject({ text: 'B private item', listId: userB.listId });
+    expect(await prisma.item.count({ where: { listId: userB.listId } })).toBe(
+      1,
+    );
+  });
+
+  it('requires authentication on every list and item route', async () => {
+    const listId = randomUUID();
+    const itemId = randomUUID();
+    const signedOutRequests = [
+      () => request(app.getHttpServer()).get('/api/lists'),
+      () =>
+        request(app.getHttpServer())
+          .post('/api/lists')
+          .set('Origin', webOrigin)
+          .send({ name: 'Signed out' }),
+      () =>
+        request(app.getHttpServer())
+          .patch(`/api/lists/${listId}`)
+          .set('Origin', webOrigin)
+          .send({ name: 'Signed out' }),
+      () =>
+        request(app.getHttpServer())
+          .delete(`/api/lists/${listId}`)
+          .set('Origin', webOrigin),
+      () => request(app.getHttpServer()).get(`/api/lists/${listId}/items`),
+      () =>
+        request(app.getHttpServer())
+          .post(`/api/lists/${listId}/items`)
+          .set('Origin', webOrigin)
+          .send({ text: 'Signed out' }),
+      () =>
+        request(app.getHttpServer())
+          .patch(`/api/items/${itemId}`)
+          .set('Origin', webOrigin)
+          .send({ isDone: true }),
+      () =>
+        request(app.getHttpServer())
+          .delete(`/api/items/${itemId}`)
+          .set('Origin', webOrigin),
+    ];
+
+    for (const sendRequest of signedOutRequests) {
+      const response = await sendRequest().expect(401);
+      expect(response.body.error.code).toBe('UNAUTHENTICATED');
+    }
   });
 
   it('creates items and returns open items before completed items', async () => {
