@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { PrismaService } from '../src/lib/prisma.service';
 import { SESSION_TTL_MS } from '../src/modules/auth/session-cookie';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import * as argon2 from 'argon2';
 
 const webOrigin = 'http://localhost:5173';
@@ -24,6 +24,23 @@ function cookieHeaders(response: request.Response): string[] {
 
 function cookieToken(cookie: string): string {
   return cookie.slice(cookie.indexOf('=') + 1);
+}
+
+async function createOwnedList(
+  app: INestApplication,
+  prisma: PrismaService,
+  email: string,
+): Promise<{ cookie: string; listId: string }> {
+  const registration = await request(app.getHttpServer())
+    .post('/api/auth/register')
+    .set('Origin', webOrigin)
+    .send({ email, password: 'correct horse battery staple' })
+    .expect(201);
+  const list = await prisma.list.create({
+    data: { name: 'Item tests', userId: registration.body.id },
+  });
+
+  return { cookie: cookiePair(registration), listId: list.id };
 }
 
 describe('AppController (e2e)', () => {
@@ -311,6 +328,265 @@ describe('AppController (e2e)', () => {
     expect(currentUser.body.id).toBe(registration.body.id);
     expect(currentUser.body.email).toBe('current@example.com');
     await request(app.getHttpServer()).get('/api/auth/me').expect(401);
+  });
+
+  it('creates, lists, and renames lists with open item counts', async () => {
+    const registration = await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .set('Origin', webOrigin)
+      .send({
+        email: 'lists-crud@example.com',
+        password: 'correct horse battery staple',
+      })
+      .expect(201);
+    const cookie = cookiePair(registration);
+
+    const created = await request(app.getHttpServer())
+      .post('/api/lists')
+      .set('Origin', webOrigin)
+      .set('Cookie', cookie)
+      .send({ name: '  Home  ' })
+      .expect(201);
+    expect(created.body.name).toBe('Home');
+
+    const open = await prisma.item.create({
+      data: { text: 'Open task', listId: created.body.id },
+    });
+    await prisma.item.create({
+      data: { text: 'Done task', isDone: true, listId: created.body.id },
+    });
+
+    const lists = await request(app.getHttpServer())
+      .get('/api/lists')
+      .set('Cookie', cookie)
+      .expect(200);
+    expect(lists.body).toHaveLength(1);
+    expect(lists.body[0]).toMatchObject({ id: created.body.id, openCount: 1 });
+    expect(lists.body[0]).not.toHaveProperty('_count');
+
+    await prisma.item.update({
+      where: { id: open.id },
+      data: { isDone: true },
+    });
+    const renamed = await request(app.getHttpServer())
+      .patch(`/api/lists/${created.body.id}`)
+      .set('Origin', webOrigin)
+      .set('Cookie', cookie)
+      .send({ name: '  Work  ' })
+      .expect(200);
+    expect(renamed.body.name).toBe('Work');
+
+    const refreshed = await request(app.getHttpServer())
+      .get('/api/lists')
+      .set('Cookie', cookie)
+      .expect(200);
+    expect(refreshed.body[0].openCount).toBe(0);
+  });
+
+  it('rejects invalid list input and enforces the 100-list limit', async () => {
+    const registration = await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .set('Origin', webOrigin)
+      .send({
+        email: 'lists-limit@example.com',
+        password: 'correct horse battery staple',
+      })
+      .expect(201);
+    const cookie = cookiePair(registration);
+
+    const invalidName = await request(app.getHttpServer())
+      .post('/api/lists')
+      .set('Origin', webOrigin)
+      .set('Cookie', cookie)
+      .send({ name: '   ' })
+      .expect(400);
+    expect(invalidName.body.error.code).toBe('INVALID_INPUT');
+
+    const unknownField = await request(app.getHttpServer())
+      .post('/api/lists')
+      .set('Origin', webOrigin)
+      .set('Cookie', cookie)
+      .send({ name: 'Valid', userId: registration.body.id })
+      .expect(400);
+    expect(unknownField.body.error.code).toBe('INVALID_INPUT');
+
+    await prisma.list.createMany({
+      data: Array.from({ length: 100 }, (_, index) => ({
+        name: `List ${index}`,
+        userId: registration.body.id,
+      })),
+    });
+    const capped = await request(app.getHttpServer())
+      .post('/api/lists')
+      .set('Origin', webOrigin)
+      .set('Cookie', cookie)
+      .send({ name: 'One too many' })
+      .expect(409);
+    expect(capped.body.error.code).toBe('LIST_LIMIT_REACHED');
+  });
+
+  it('deletes a list and its items, then returns 404 when repeated', async () => {
+    const { cookie, listId } = await createOwnedList(
+      app,
+      prisma,
+      'lists-delete@example.com',
+    );
+    const item = await prisma.item.create({
+      data: { text: 'Will be cascaded', listId },
+    });
+
+    await request(app.getHttpServer())
+      .delete(`/api/lists/${listId}`)
+      .set('Origin', webOrigin)
+      .set('Cookie', cookie)
+      .expect(204);
+    expect(await prisma.item.findUnique({ where: { id: item.id } })).toBeNull();
+
+    await request(app.getHttpServer())
+      .delete(`/api/lists/${listId}`)
+      .set('Origin', webOrigin)
+      .set('Cookie', cookie)
+      .expect(404);
+  });
+
+  it('creates items and returns open items before completed items', async () => {
+    const { cookie, listId } = await createOwnedList(
+      app,
+      prisma,
+      'item-order@example.com',
+    );
+    const openItem = await request(app.getHttpServer())
+      .post(`/api/lists/${listId}/items`)
+      .set('Origin', webOrigin)
+      .set('Cookie', cookie)
+      .send({ text: 'Open task' })
+      .expect(201);
+    const completedItem = await request(app.getHttpServer())
+      .post(`/api/lists/${listId}/items`)
+      .set('Origin', webOrigin)
+      .set('Cookie', cookie)
+      .send({ text: 'Completed task' })
+      .expect(201);
+
+    expect(openItem.body.isDone).toBe(false);
+    await request(app.getHttpServer())
+      .patch(`/api/items/${completedItem.body.id}`)
+      .set('Origin', webOrigin)
+      .set('Cookie', cookie)
+      .send({ isDone: true })
+      .expect(200);
+
+    const response = await request(app.getHttpServer())
+      .get(`/api/lists/${listId}/items`)
+      .set('Cookie', cookie)
+      .expect(200);
+    expect(response.body.map((item: { text: string }) => item.text)).toEqual([
+      'Open task',
+      'Completed task',
+    ]);
+  });
+
+  it('trims item text and allows partial item updates', async () => {
+    const { cookie, listId } = await createOwnedList(
+      app,
+      prisma,
+      'item-update@example.com',
+    );
+    const created = await request(app.getHttpServer())
+      .post(`/api/lists/${listId}/items`)
+      .set('Origin', webOrigin)
+      .set('Cookie', cookie)
+      .send({ text: 'Original task' })
+      .expect(201);
+
+    const renamed = await request(app.getHttpServer())
+      .patch(`/api/items/${created.body.id}`)
+      .set('Origin', webOrigin)
+      .set('Cookie', cookie)
+      .send({ text: '  Renamed task  ' })
+      .expect(200);
+    expect(renamed.body.text).toBe('Renamed task');
+    expect(renamed.body.isDone).toBe(false);
+
+    const completed = await request(app.getHttpServer())
+      .patch(`/api/items/${created.body.id}`)
+      .set('Origin', webOrigin)
+      .set('Cookie', cookie)
+      .send({ isDone: true })
+      .expect(200);
+    expect(completed.body.isDone).toBe(true);
+  });
+
+  it('rejects empty and unknown item fields with the standard validation shape', async () => {
+    const { cookie, listId } = await createOwnedList(
+      app,
+      prisma,
+      'item-validation@example.com',
+    );
+
+    const emptyPatch = await request(app.getHttpServer())
+      .patch(`/api/items/${randomUUID()}`)
+      .set('Origin', webOrigin)
+      .set('Cookie', cookie)
+      .send({})
+      .expect(400);
+    expect(emptyPatch.body.error.code).toBe('INVALID_INPUT');
+
+    const unknownField = await request(app.getHttpServer())
+      .post(`/api/lists/${listId}/items`)
+      .set('Origin', webOrigin)
+      .set('Cookie', cookie)
+      .send({ text: 'Valid task', extra: true })
+      .expect(400);
+    expect(unknownField.body.error.code).toBe('INVALID_INPUT');
+  });
+
+  it('deletes an item and returns 404 when it is addressed again', async () => {
+    const { cookie, listId } = await createOwnedList(
+      app,
+      prisma,
+      'item-delete@example.com',
+    );
+    const created = await request(app.getHttpServer())
+      .post(`/api/lists/${listId}/items`)
+      .set('Origin', webOrigin)
+      .set('Cookie', cookie)
+      .send({ text: 'Temporary task' })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .delete(`/api/items/${created.body.id}`)
+      .set('Origin', webOrigin)
+      .set('Cookie', cookie)
+      .expect(204);
+    await request(app.getHttpServer())
+      .delete(`/api/items/${created.body.id}`)
+      .set('Origin', webOrigin)
+      .set('Cookie', cookie)
+      .expect(404);
+  });
+
+  it('enforces the 500-item per-list limit', async () => {
+    const { cookie, listId } = await createOwnedList(
+      app,
+      prisma,
+      'item-limit@example.com',
+    );
+    await prisma.item.createMany({
+      data: Array.from({ length: 500 }, (_, index) => ({
+        text: `Task ${index}`,
+        listId,
+      })),
+    });
+
+    const response = await request(app.getHttpServer())
+      .post(`/api/lists/${listId}/items`)
+      .set('Origin', webOrigin)
+      .set('Cookie', cookie)
+      .send({ text: 'Too many tasks' })
+      .expect(409);
+
+    expect(response.body.error.code).toBe('ITEM_LIMIT_REACHED');
   });
 
   afterEach(async () => {
