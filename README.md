@@ -144,6 +144,8 @@ The seed can be repeated: it upserts `judges@example.com`, hashes the supplied
 password with Argon2id, and refreshes the `Judge's Demo List` with one completed
 and one open item. Reseeding replaces the items in that demo list. Do not put
 the password in source control or command history.
+The Prisma CLI and `tsx` runner are production dependencies so these commands
+are available after a production-only dependency install.
 
 The hosting platform has not been selected, so a live deployment cannot be
 configured from this repository alone. Configure the platform to serve the API
