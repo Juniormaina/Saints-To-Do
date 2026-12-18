@@ -1,3 +1,4 @@
+export * from './AuthForm';
 export * from './AddForm';
 export * from './Button';
 export * from './ConfirmDialog';
