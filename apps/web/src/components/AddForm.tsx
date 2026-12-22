@@ -28,8 +28,14 @@ export function AddForm({
       return;
     }
     setError(null);
-    await onAdd(value);
-    setText('');
+    try {
+      await onAdd(value);
+      setText('');
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Could not add this right now.',
+      );
+    }
   };
 
   return (

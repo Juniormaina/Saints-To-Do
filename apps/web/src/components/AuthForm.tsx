@@ -14,6 +14,7 @@ interface AuthFormProps {
 }
 
 const MIN_PASSWORD = 12; // matches the API: 12 to 128 characters
+const MAX_PASSWORD = 128;
 
 export function AuthForm({ mode, onSubmit, footer }: AuthFormProps) {
   const isSignup = mode === 'signup';
@@ -33,8 +34,10 @@ export function AuthForm({ mode, onSubmit, footer }: AuthFormProps) {
     else if (!/^\S+@\S+\.\S+$/.test(trimmed))
       next.email = 'Enter a valid email address.';
     if (!password) next.password = 'Enter your password.';
-    else if (isSignup && password.length < MIN_PASSWORD)
+    else if (password.length < MIN_PASSWORD)
       next.password = `Use at least ${MIN_PASSWORD} characters.`;
+    else if (password.length > MAX_PASSWORD)
+      next.password = `Use no more than ${MAX_PASSWORD} characters.`;
     return next;
   };
 

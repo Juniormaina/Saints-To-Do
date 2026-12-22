@@ -1,260 +1,167 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
-import type { User } from '../types/todo';
-import { BookmarkCheckIcon } from './BookmarkCheckIcon';
+import { AuthForm } from './AuthForm';
+import { Button } from './Button';
 
 interface AuthScreenProps {
-  onAuthenticated: (user: User) => void;
+  onAuthenticated: (email: string) => void;
 }
 
-type AuthMode = 'login' | 'register';
+type AuthMode = 'login' | 'signup';
 
 export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
   const [mode, setMode] = useState<AuthMode>('login');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const switchMode = (nextMode: AuthMode) => {
-    setMode(nextMode);
-    setError(null);
-  };
-
-  const fillDemoAccount = () => {
-    setMode('login');
-    setEmail('demo@example.com');
-    setPassword('DemoPass123!');
-    setError(null);
-  };
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setError(null);
-
-    const trimmedName = name.trim();
-    const trimmedEmail = email.trim();
-
-    if (mode === 'register' && trimmedName.length < 2) {
-      setError('Please enter your full name (at least 2 characters).');
-      return;
-    }
-
-    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailPattern.test(trimmedEmail)) {
-      setError('Please enter a valid email address.');
-      return;
-    }
-
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters long.');
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    window.setTimeout(() => {
-      const derivedName =
-        mode === 'register'
-          ? trimmedName
-          : trimmedEmail === 'demo@example.com'
-            ? 'Allison Rwamba'
-            : trimmedEmail.split('@')[0];
-
-      onAuthenticated({
-        id: `user-${Date.now()}`,
-        name: derivedName,
-        email: trimmedEmail,
-      });
-      setIsSubmitting(false);
-    }, 350);
-  };
+  const switchMode = (nextMode: AuthMode) => (
+    <Button
+      variant="ghost"
+      className="min-h-0 px-1 py-1 text-indigo-700 hover:bg-transparent hover:text-indigo-900"
+      onClick={() => setMode(nextMode)}
+    >
+      {nextMode === 'signup' ? 'Create one' : 'Log in'}
+    </Button>
+  );
 
   return (
-    <div className="min-h-screen bg-[#F8F7F4] lg:grid lg:grid-cols-2">
-      {/* Left Brand Panel (Desktop) */}
-      <aside className="hidden flex-col justify-between bg-[#0F1E36] p-12 text-[#F8F7F4] lg:flex">
-        <div className="flex items-center gap-3">
-          <BookmarkCheckIcon className="h-11 w-11 rounded-[10px] ring-1 ring-white/15" />
-          <span className="font-serif-display text-2xl font-bold tracking-tight">
-            Saints To-Do
+    <main className="auth-page">
+      <section className="auth-visual" aria-label="Saints To-Do introduction">
+        <div className="auth-visual__top">
+          <Brand />
+          <span className="preview-pill preview-pill--light">
+            Local preview
           </span>
         </div>
 
-        <div className="max-w-md space-y-5">
-          <div className="h-1 w-14 bg-[#B91C1C]" />
-          <h1 className="font-serif-display text-4xl font-bold leading-tight">
-            Calm, structured lists for focused work.
-          </h1>
-          <p className="text-base leading-relaxed text-slate-300">
-            Organize private task lists, track open work at a glance, and clear
-            your day without clutter.
+        <div className="auth-story">
+          <p className="eyebrow eyebrow--light">A little more room to think</p>
+          <h1>Make space for the work that matters.</h1>
+          <p>
+            Keep your plans clear, your next step close, and the noise out of
+            the way.
           </p>
+          <div className="story-board" aria-hidden="true">
+            <div className="story-board__heading">
+              <span>Today</span>
+              <span className="story-dot" />
+            </div>
+            <div className="story-task story-task--done">
+              <span className="story-check">✓</span>
+              <span>Review the project brief</span>
+            </div>
+            <div className="story-task">
+              <span className="story-check" />
+              <span>Plan the next small step</span>
+            </div>
+            <div className="story-task story-task--muted">
+              <span className="story-check" />
+              <span>Take a proper lunch break</span>
+            </div>
+          </div>
         </div>
 
-        <p className="text-xs tracking-wide text-slate-400">
-          Team Saints · Personal Task Workspace
+        <p className="auth-visual__footer">
+          Thoughtful lists for everyday life.
         </p>
-      </aside>
+      </section>
 
-      {/* Mobile Top Banner */}
-      <header className="flex items-center gap-3 bg-[#0F1E36] px-6 py-4 text-[#F8F7F4] lg:hidden">
-        <BookmarkCheckIcon className="h-9 w-9 rounded-[9px] ring-1 ring-white/15" />
-        <div>
-          <p className="font-serif-display text-lg font-bold leading-none">
-            Saints To-Do
-          </p>
-          <p className="mt-1 text-xs text-slate-300">
-            Structured personal task manager
-          </p>
+      <section className="auth-panel">
+        <div className="auth-panel__mobile-brand">
+          <Brand />
+          <span className="preview-pill">Prototype</span>
         </div>
-      </header>
-
-      {/* Right Auth Form Panel */}
-      <main className="flex items-center justify-center px-4 py-10 sm:px-8 lg:px-12">
-        <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <div className="mb-6">
-            <h2 className="font-serif-display text-2xl font-bold text-[#0F1E36]">
-              {mode === 'login' ? 'Welcome back' : 'Create your account'}
+        <div className="auth-card">
+          <div className="auth-card__intro">
+            <p className="eyebrow">Your personal workspace</p>
+            <h2>
+              {mode === 'login' ? 'Welcome back' : 'Start with a clear page'}
             </h2>
-            <p className="mt-1.5 text-sm text-slate-600">
+            <p>
               {mode === 'login'
-                ? 'Sign in to access your private lists and tasks.'
-                : 'Start organizing your lists in a clean workspace.'}
+                ? 'Sign in to pick up right where you left off.'
+                : 'Create an account and make a little room for what matters.'}
             </p>
           </div>
 
-          {/* Mode Toggle */}
-          <div
-            className="mb-6 grid grid-cols-2 rounded-md border border-slate-200 bg-[#F8F7F4] p-1"
-            role="tablist"
-            aria-label="Authentication mode"
-          >
+          <div className="auth-tabs" role="tablist" aria-label="Account access">
             <button
               type="button"
               role="tab"
               aria-selected={mode === 'login'}
-              onClick={() => switchMode('login')}
-              className={`rounded-md py-2 text-sm font-medium transition ${
-                mode === 'login'
-                  ? 'bg-[#0F1E36] text-white shadow-sm'
-                  : 'text-slate-600 hover:text-[#0F1E36]'
-              }`}
+              className={
+                mode === 'login' ? 'auth-tabs__tab is-active' : 'auth-tabs__tab'
+              }
+              onClick={() => setMode('login')}
             >
-              Log In
+              Log in
             </button>
             <button
               type="button"
               role="tab"
-              aria-selected={mode === 'register'}
-              onClick={() => switchMode('register')}
-              className={`rounded-md py-2 text-sm font-medium transition ${
-                mode === 'register'
-                  ? 'bg-[#0F1E36] text-white shadow-sm'
-                  : 'text-slate-600 hover:text-[#0F1E36]'
-              }`}
+              aria-selected={mode === 'signup'}
+              className={
+                mode === 'signup'
+                  ? 'auth-tabs__tab is-active'
+                  : 'auth-tabs__tab'
+              }
+              onClick={() => setMode('signup')}
             >
-              Register
+              Sign up
             </button>
           </div>
 
-          {error && (
-            <div
-              role="alert"
-              className="mb-5 rounded-md border border-red-200 border-l-4 border-l-[#B91C1C] bg-red-50 px-4 py-3 text-sm text-[#991B1B]"
-            >
-              {error}
-            </div>
-          )}
+          <AuthForm
+            key={mode}
+            mode={mode}
+            onSubmit={async (email) => onAuthenticated(email)}
+            footer={
+              <p className="auth-switch">
+                {mode === 'login' ? (
+                  <>New to Saints? {switchMode('signup')}</>
+                ) : (
+                  <>Already have an account? {switchMode('login')}</>
+                )}
+              </p>
+            }
+          />
 
-          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            {mode === 'register' && (
-              <div>
-                <label
-                  htmlFor="auth-name"
-                  className="mb-1.5 block text-sm font-medium text-[#0F1E36]"
-                >
-                  Full name
-                </label>
-                <input
-                  id="auth-name"
-                  type="text"
-                  autoComplete="name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Allison Rwamba"
-                  className="w-full rounded-md border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0F1E36] placeholder:text-slate-400 focus:border-[#0F1E36] focus:outline-none focus:ring-1 focus:ring-[#0F1E36]"
-                />
-              </div>
-            )}
-
-            <div>
-              <label
-                htmlFor="auth-email"
-                className="mb-1.5 block text-sm font-medium text-[#0F1E36]"
-              >
-                Email address
-              </label>
-              <input
-                id="auth-email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="w-full rounded-md border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0F1E36] placeholder:text-slate-400 focus:border-[#0F1E36] focus:outline-none focus:ring-1 focus:ring-[#0F1E36]"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="auth-password"
-                className="mb-1.5 block text-sm font-medium text-[#0F1E36]"
-              >
-                Password
-              </label>
-              <input
-                id="auth-password"
-                type="password"
-                autoComplete={
-                  mode === 'login' ? 'current-password' : 'new-password'
-                }
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 6 characters"
-                className="w-full rounded-md border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0F1E36] placeholder:text-slate-400 focus:border-[#0F1E36] focus:outline-none focus:ring-1 focus:ring-[#0F1E36]"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full rounded-md bg-[#0F1E36] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1A3054] focus:outline-none focus:ring-2 focus:ring-[#0F1E36] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isSubmitting
-                ? mode === 'login'
-                  ? 'Signing in...'
-                  : 'Creating account...'
-                : mode === 'login'
-                  ? 'Sign In'
-                  : 'Create Account'}
-            </button>
-          </form>
-
-          {mode === 'login' && (
-            <div className="mt-6 border-t border-slate-200 pt-4 text-center">
-              <button
-                type="button"
-                onClick={fillDemoAccount}
-                className="text-xs font-medium text-slate-600 underline decoration-slate-300 underline-offset-4 transition hover:text-[#0F1E36]"
-              >
-                Try with Demo Account
-              </button>
-            </div>
-          )}
+          <div className="prototype-note">
+            <span className="prototype-note__icon" aria-hidden="true">
+              i
+            </span>
+            <p>
+              Preview mode: account actions are simulated. Your lists and tasks
+              save in this browser until backend integration is added.
+            </p>
+          </div>
         </div>
-      </main>
-    </div>
+        <p className="auth-panel__legal">Made for calmer, more focused days.</p>
+      </section>
+    </main>
+  );
+}
+
+function Brand() {
+  return (
+    <a className="brand-lockup" href="#home" aria-label="Saints To-Do home">
+      <span className="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none">
+          <path
+            d="M8 16.5 13.2 22 24 10"
+            stroke="currentColor"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M16 2.8 27.5 9.4v13.2L16 29.2 4.5 22.6V9.4L16 2.8Z"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            opacity=".52"
+          />
+        </svg>
+      </span>
+      <span className="brand-lockup__name">
+        saints<span>to-do</span>
+      </span>
+    </a>
   );
 }
