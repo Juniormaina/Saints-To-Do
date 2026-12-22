@@ -1,25 +1,23 @@
 # Saints To-Do
 
-Saints To-Do is a team-built task management web application. It is intended to
-help people manage personal lists and tasks in one place. This repository is
-currently at the **initial setup** stage: the frontend and backend foundations
-are scaffolded, but authentication, lists, and task management have not yet
-been implemented.
+Saints To-Do is a team-built task management web application for personal lists
+and tasks. Accounts, private lists and tasks work end to end: the React app
+talks to the NestJS API, which stores data in PostgreSQL.
 
-## Planned features
+## Features
 
-- Email and password registration, login, logout, and persistent sessions.
-- Private lists with create, view, rename, delete, and open-task counts.
-- Tasks with create, edit, complete, reopen, and delete actions.
-- Responsive, accessible interfaces with clear validation and error states.
-- Server-side authorization so users can only access their own data.
+- Email and password registration, login, logout, and seven-day sessions.
+- Private lists you can create, rename and delete, with open-task counts.
+- Tasks you can create, edit, complete, reopen, delete, filter and search.
+- Server-side authorization, so users can only access their own data.
+- Input validation, rate limiting and confirmation before deleting.
 
 ## Technology
 
 - Frontend: React, TypeScript, Vite, and Tailwind CSS.
 - Backend: NestJS and TypeScript.
 - Database: PostgreSQL with Prisma ORM.
-- Tests: Jest and Supertest.
+- Tests: Vitest and Supertest.
 - Package manager: npm workspaces.
 - Hosting: Render, with Supabase PostgreSQL.
 
@@ -34,8 +32,11 @@ been implemented.
 │   └── shared/              # Reserved for shared contracts when needed
 ├── docs/                    # Technical decisions and project notes
 ├── .github/
+│   ├── workflows/ci.yml
 │   └── pull_request_template.md
 ├── .env.example
+├── docker-compose.yml
+├── render.yaml              # Render Blueprint
 ├── CONTRIBUTING.md
 └── README.md
 ```
@@ -91,8 +92,8 @@ Requirements:
    npm run db:migrate
    ```
 
-   The Prisma schema is at `apps/api/prisma/schema.prisma`. No product data
-   models have been added yet.
+   The Prisma schema is at `apps/api/prisma/schema.prisma`. It defines users,
+   sessions, lists and tasks.
 
 ## Run locally
 
@@ -105,7 +106,12 @@ npm run dev:web
 
 The API listens on `http://localhost:3000` and the Vite development server on
 `http://localhost:5173`. Root `.env` settings can override the API port,
-frontend origin, database URL, and frontend API base URL.
+frontend origin, database URL, and frontend API base URL. Passwords must be
+12–128 characters.
+
+API routes and data models are described in
+[apps/api/README.md](./apps/api/README.md), and the overall design in
+[docs/architecture.md](./docs/architecture.md).
 
 ## Checks and tests
 
@@ -116,9 +122,10 @@ npm test
 npm run build
 ```
 
-Run API end-to-end tests with `npm run test:e2e`. These starter checks exercise
-only the scaffold; they do not imply that the planned application features are
-implemented.
+Run API end-to-end tests with `npm run test:e2e`. Both test commands need the
+test database named by `TEST_DATABASE_URL`. The web app has no automated tests
+yet. CI runs these checks, a production dependency audit and a Docker Compose
+validation.
 
 ## Collaboration
 
@@ -130,13 +137,33 @@ GitHub by a repository administrator.
 
 ## Deployment
 
-To prepare the judge account, set `JUDGES_PASSWORD` in the deployment
-environment's secret manager. The password must be 12–128 characters. From
-`apps/api`, run the migration and seed commands against the production
-`DATABASE_URL`:
+`render.yaml` defines one web service that serves both the API and the web app,
+backed by Supabase PostgreSQL.
+
+1. In Supabase, create a project in an EU region close to Frankfurt. Under
+   **Connect**, copy the **Session pooler** string (port 5432) and append
+   `?uselibpqcompat=true&sslmode=require`. This encrypts the connection but does
+   not verify the server certificate.
+2. In Render, choose **New > Blueprint**, pick this repository and the `main`
+   branch, and paste the string as `DATABASE_URL` when asked. `render.yaml` must
+   already be on the branch you pick.
+3. Each start applies pending migrations before the server boots. Check
+   `/health`, then register an account on the service URL.
+
+Render redeploys when CI checks pass. `WEB_ORIGIN` defaults to the Render URL;
+set it if you add a custom domain. The free service sleeps when idle, so the
+first request afterwards is slow. Production cookies use the `__Host-session`
+name and require HTTPS. Never use local example credentials in production.
+
+### Judge account
+
+Seeding is a separate, manual step. From your own machine, after
+`npm ci`, set `DATABASE_URL` to the production string and `JUDGES_PASSWORD` to a
+12–128 character secret, then run:
 
 ```bash
-npm run db:migrate:deploy
+cd apps/api
+npx prisma generate
 npx prisma db seed
 ```
 
@@ -144,22 +171,3 @@ The seed can be repeated: it upserts `judges@example.com`, hashes the supplied
 password with Argon2id, and refreshes the `Judge's Demo List` with one completed
 and one open item. Reseeding replaces the items in that demo list. Do not put
 the password in source control or command history.
-The Prisma CLI and `tsx` runner are production dependencies so these commands
-are available after a production-only dependency install.
-
-### Render and Supabase
-
-`render.yaml` defines one web service that serves both the API and the web app.
-
-1. In Supabase, create a project in an EU region close to Frankfurt. Under
-   **Connect**, copy the **Session pooler** string (port 5432) and append
-   `?uselibpqcompat=true&sslmode=require`. This encrypts the connection but does
-   not verify the server certificate.
-2. In Render, choose **New > Blueprint**, pick this repository and branch, and
-   paste the string as `DATABASE_URL` when asked.
-3. Each start applies pending migrations before the server boots. Check
-   `/health`, then register an account on the service URL.
-
-`WEB_ORIGIN` defaults to the Render URL. Set it if you add a custom domain.
-Production cookies use the `__Host-session` name and require HTTPS. Never use
-local example credentials in production.
