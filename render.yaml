@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+services:
+  - type: web
+    name: saints-todo
+    runtime: node
+    plan: free
+    region: frankfurt
+    # Dev dependencies are needed to build, even though NODE_ENV is production.
+    buildCommand: npm ci --include=dev && npm run build
+    # Free instances have no pre-deploy step, so migrations run before start.
+    startCommand: npm run db:migrate:deploy -w @saints/api && npm run start:prod -w @saints/api
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY_HOPS
+        value: '1'
+      - key: DATABASE_URL
+        sync: false

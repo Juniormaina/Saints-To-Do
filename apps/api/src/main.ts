@@ -3,7 +3,8 @@ import { env } from './config/env';
 
 async function bootstrap(): Promise<void> {
   const app = await createApp();
-  await app.listen(env.API_PORT);
+  // Render supplies PORT and expects the server on all interfaces.
+  await app.listen(env.PORT ?? env.API_PORT, '0.0.0.0');
 }
 
 void bootstrap();
