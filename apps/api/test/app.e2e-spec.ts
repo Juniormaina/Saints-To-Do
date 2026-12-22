@@ -144,7 +144,10 @@ describe('AppController (e2e)', () => {
   it('applies the stricter authentication rate limit with the standard error shape', async () => {
     let response;
     for (let attempt = 0; attempt < 11; attempt += 1) {
-      response = await request(app.getHttpServer()).get('/api/auth/me');
+      response = await request(app.getHttpServer())
+        .post(attempt % 2 ? '/api/auth/register' : '/api/auth/login')
+        .set('Origin', webOrigin)
+        .send({});
     }
 
     expect(response?.status).toBe(429);
@@ -155,6 +158,18 @@ describe('AppController (e2e)', () => {
         fields: {},
       },
     });
+  });
+
+  it('does not count session checks toward the authentication limit', async () => {
+    for (let attempt = 0; attempt < 15; attempt += 1) {
+      await request(app.getHttpServer()).get('/api/auth/me').expect(401);
+    }
+
+    await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .set('Origin', webOrigin)
+      .send({ email: 'reload@example.com', password: 'a long enough password' })
+      .expect(201);
   });
 
   it('registers a normalized account, hashes its password, and issues an HttpOnly cookie', async () => {
