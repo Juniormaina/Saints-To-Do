@@ -160,7 +160,7 @@ function Brand() {
         </svg>
       </span>
       <span className="brand-lockup__name">
-        saints<span>to-do</span>
+        saints<span>The Folio</span>
       </span>
     </a>
   );
