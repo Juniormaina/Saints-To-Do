@@ -19,15 +19,18 @@ export function AddForm({
 }: AddFormProps) {
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     const value = text.trim();
     if (!value) {
       setError('Enter some text first.');
       return;
     }
     setError(null);
+    setLoading(true);
     try {
       await onAdd(value);
       setText('');
@@ -35,6 +38,8 @@ export function AddForm({
       setError(
         err instanceof Error ? err.message : 'Could not add this right now.',
       );
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -49,7 +54,9 @@ export function AddForm({
           onChange={(e) => setText(e.target.value)}
           className="min-h-11 min-w-0 flex-1 rounded-md border border-slate-300 px-3 text-base focus-visible:outline-2 focus-visible:outline-indigo-600"
         />
-        <Button type="submit">{buttonLabel}</Button>
+        <Button type="submit" loading={loading}>
+          {buttonLabel}
+        </Button>
       </div>
       <FormError message={error} />
     </form>

@@ -30,13 +30,14 @@ export function AuthForm({ mode, onSubmit, footer }: AuthFormProps) {
   const validate = () => {
     const next: typeof errors = {};
     const trimmed = email.trim();
+    const passwordLength = Array.from(password).length;
     if (!trimmed) next.email = 'Enter your email address.';
     else if (!/^\S+@\S+\.\S+$/.test(trimmed))
       next.email = 'Enter a valid email address.';
     if (!password) next.password = 'Enter your password.';
-    else if (password.length < MIN_PASSWORD)
+    else if (passwordLength < MIN_PASSWORD)
       next.password = `Use at least ${MIN_PASSWORD} characters.`;
-    else if (password.length > MAX_PASSWORD)
+    else if (passwordLength > MAX_PASSWORD)
       next.password = `Use no more than ${MAX_PASSWORD} characters.`;
     return next;
   };

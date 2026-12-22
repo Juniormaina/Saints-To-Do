@@ -10,10 +10,11 @@ export interface User {
 export interface List {
   id: string;
   name: string;
+  userId: string;
   createdAt: string;
   updatedAt: string;
-  /** Number of items where isDone === false. Confirm with Sam whether the API returns this. */
-  openCount: number;
+  /** Present on GET /api/lists; mutations return the list without this aggregate. */
+  openCount?: number;
 }
 
 export interface Item {

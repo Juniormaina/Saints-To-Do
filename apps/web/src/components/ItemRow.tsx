@@ -5,8 +5,8 @@ import { InlineEdit } from './InlineEdit';
 
 interface ItemRowProps {
   item: Item;
-  onToggle: (id: string, isDone: boolean) => void;
-  onEdit: (id: string, text: string) => void;
+  onToggle: (id: string, isDone: boolean) => void | Promise<void>;
+  onEdit: (id: string, text: string) => void | Promise<void>;
   onDelete: (id: string) => void;
 }
 
@@ -18,7 +18,7 @@ export function ItemRow({ item, onToggle, onEdit, onDelete }: ItemRowProps) {
       <input
         type="checkbox"
         checked={item.isDone}
-        onChange={(e) => onToggle(item.id, e.target.checked)}
+        onChange={(e) => void onToggle(item.id, e.target.checked)}
         aria-label={`Mark "${item.text}" as ${item.isDone ? 'not done' : 'done'}`}
         className="size-6 shrink-0 accent-indigo-600"
       />
@@ -29,8 +29,8 @@ export function ItemRow({ item, onToggle, onEdit, onDelete }: ItemRowProps) {
             value={item.text}
             label={`Edit item ${item.text}`}
             maxLength={500}
-            onSave={(text) => {
-              onEdit(item.id, text);
+            onSave={async (text) => {
+              await onEdit(item.id, text);
               setEditing(false);
             }}
             onCancel={() => setEditing(false)}
