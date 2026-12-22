@@ -1,12 +1,7 @@
-// Small client for Sam's API (apps/api). Every request sends the session cookie.
-// The API only accepts browser requests from http://localhost:5173 (WEB_ORIGIN),
-// so open the app at localhost, not 127.0.0.1.
+// Every request sends the session cookie; mutating requests carry JSON.
 import type { Item, List, User } from './types';
 
-const env = (
-  import.meta as ImportMeta & { env?: Record<string, string | undefined> }
-).env;
-const API_URL = env?.VITE_API_URL ?? 'http://localhost:3000';
+const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 
 /** Error shape from the API: { error: { code, message, fields } }. */
 export class ApiError extends Error {
@@ -70,9 +65,6 @@ async function request<T>(
   return data as T;
 }
 
-/** Create and rename return a list without openCount. */
-type BareList = Omit<List, 'openCount'>;
-
 export const api = {
   auth: {
     register: (email: string, password: string) =>
@@ -91,15 +83,13 @@ export const api = {
   },
   lists: {
     list: () => request<List[]>('/api/lists'),
-    create: async (name: string): Promise<List> => ({
-      ...(await request<BareList>('/api/lists', {
+    create: (name: string) =>
+      request<List>('/api/lists', {
         method: 'POST',
         body: { name },
-      })),
-      openCount: 0,
-    }),
+      }),
     rename: (id: string, name: string) =>
-      request<BareList>(`/api/lists/${id}`, {
+      request<List>(`/api/lists/${id}`, {
         method: 'PATCH',
         body: { name },
       }),

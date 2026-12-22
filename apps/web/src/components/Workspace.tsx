@@ -1,20 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { Item, List, User } from '../lib/types';
+import { api } from '../lib/api';
 import { AddForm } from './AddForm';
 import { Button } from './Button';
 import { ConfirmDialog } from './ConfirmDialog';
 import { EmptyState } from './EmptyState';
 import { InlineEdit } from './InlineEdit';
 import { ItemRow } from './ItemRow';
+import { Spinner } from './Spinner';
 
 interface WorkspaceProps {
   user: User;
-  lists: List[];
-  items: Item[];
-  onListsChange: (lists: List[]) => void;
-  onItemsChange: (items: Item[]) => void;
-  onLogout: () => void;
+  onLogout: () => Promise<void>;
 }
 
 type Filter = 'all' | 'open' | 'done';
@@ -24,29 +22,84 @@ type PendingDelete = {
   label: string;
 } | null;
 
-export function Workspace({
-  user,
-  lists,
-  items,
-  onListsChange,
-  onItemsChange,
-  onLogout,
-}: WorkspaceProps) {
-  const [activeListId, setActiveListId] = useState(lists[0]?.id ?? null);
+export function Workspace({ user, onLogout }: WorkspaceProps) {
+  const [lists, setLists] = useState<List[]>([]);
+  const [items, setItems] = useState<Item[]>([]);
+  const [activeListId, setActiveListId] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
   const [addingList, setAddingList] = useState(false);
   const [editingListId, setEditingListId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete>(null);
+  const [listsReload, setListsReload] = useState(0);
+  const [listsLoading, setListsLoading] = useState(true);
+  const [listsError, setListsError] = useState<string | null>(null);
+  const [itemsLoading, setItemsLoading] = useState(false);
+  const [itemsError, setItemsError] = useState<string | null>(null);
+  const [itemsReload, setItemsReload] = useState(0);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api.lists
+      .list()
+      .then((remoteLists) => {
+        if (!active) return;
+        setLists(remoteLists);
+        setActiveListId(remoteLists[0]?.id ?? null);
+        setItems([]);
+        setItemsLoading(remoteLists.length > 0);
+        setItemsError(null);
+        if (remoteLists.length > 0) {
+          setItemsReload((version) => version + 1);
+        } else {
+          setItemsLoading(false);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) setListsError(getErrorMessage(error));
+      })
+      .finally(() => {
+        if (active) setListsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [listsReload]);
 
   const activeList = lists.find((list) => list.id === activeListId) ?? lists[0];
-  const activeItems = activeList
-    ? items.filter((item) => item.listId === activeList.id)
-    : [];
-  const openCount = activeItems.filter((item) => !item.isDone).length;
-  const doneCount = activeItems.length - openCount;
-  const totalOpen = items.filter((item) => !item.isDone).length;
-  const totalDone = items.length - totalOpen;
+  const activeItems = items;
+  const openCount = activeList?.openCount ?? 0;
+  const doneCount = activeItems.filter((item) => item.isDone).length;
+  const totalOpen = lists.reduce(
+    (total, list) => total + (list.openCount ?? 0),
+    0,
+  );
+  const totalDone = doneCount;
+
+  useEffect(() => {
+    if (!activeListId) return;
+
+    let active = true;
+    api.items
+      .list(activeListId)
+      .then((remoteItems) => {
+        if (active) setItems(remoteItems);
+      })
+      .catch((error: unknown) => {
+        if (active) setItemsError(getErrorMessage(error));
+      })
+      .finally(() => {
+        if (active) setItemsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activeListId, itemsReload]);
 
   const normalizedSearch = search.trim().toLowerCase();
   const filteredItems = activeItems
@@ -67,26 +120,22 @@ export function Workspace({
     );
 
   const handleCreateList = async (name: string) => {
-    if (lists.length >= 100) throw new Error('You can create up to 100 lists.');
-    const now = new Date().toISOString();
-    const list: List = {
-      id: createId(),
-      name,
-      createdAt: now,
-      updatedAt: now,
-      openCount: 0,
-    };
-    onListsChange([...lists, list]);
+    setActionError(null);
+    const list = await api.lists.create(name);
+    setItems([]);
+    setItemsLoading(true);
+    setItemsError(null);
+    setLists((current) => [...current, list]);
     setActiveListId(list.id);
     setAddingList(false);
   };
 
-  const handleRenameList = (listId: string, name: string) => {
-    onListsChange(
-      lists.map((list) =>
-        list.id === listId
-          ? { ...list, name, updatedAt: new Date().toISOString() }
-          : list,
+  const handleRenameList = async (listId: string, name: string) => {
+    setActionError(null);
+    const updated = await api.lists.rename(listId, name);
+    setLists((current) =>
+      current.map((list) =>
+        list.id === listId ? { ...updated, openCount: list.openCount } : list,
       ),
     );
     setEditingListId(null);
@@ -94,55 +143,98 @@ export function Workspace({
 
   const handleCreateItem = async (text: string) => {
     if (!activeList) return;
-    if (activeItems.length >= 500) {
-      throw new Error('This list has reached its 500 item limit.');
+    setActionError(null);
+    const created = await api.items.create(activeList.id, text);
+    setItems((current) => [...current, created]);
+    adjustOpenCount(activeList.id, 1);
+  };
+
+  const adjustOpenCount = (listId: string, amount: number) => {
+    setLists((current) =>
+      current.map((list) =>
+        list.id === listId
+          ? { ...list, openCount: Math.max(0, (list.openCount ?? 0) + amount) }
+          : list,
+      ),
+    );
+  };
+
+  const handleToggleItem = async (itemId: string, isDone: boolean) => {
+    setActionError(null);
+    const existing = items.find((item) => item.id === itemId);
+    if (!existing || existing.isDone === isDone) return;
+    try {
+      const updated = await api.items.update(itemId, { isDone });
+      setItems((current) =>
+        current.map((item) => (item.id === itemId ? updated : item)),
+      );
+      adjustOpenCount(existing.listId, isDone ? -1 : 1);
+    } catch (error) {
+      setActionError(getErrorMessage(error));
     }
-    onItemsChange([
-      {
-        id: createId(),
-        text,
-        isDone: false,
-        listId: activeList.id,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-      ...items,
-    ]);
   };
 
-  const handleToggleItem = (itemId: string, isDone: boolean) => {
-    onItemsChange(
-      items.map((item) =>
-        item.id === itemId
-          ? { ...item, isDone, updatedAt: new Date().toISOString() }
-          : item,
-      ),
+  const handleEditItem = async (itemId: string, text: string) => {
+    setActionError(null);
+    const updated = await api.items.update(itemId, { text });
+    setItems((current) =>
+      current.map((item) => (item.id === itemId ? updated : item)),
     );
   };
 
-  const handleEditItem = (itemId: string, text: string) => {
-    onItemsChange(
-      items.map((item) =>
-        item.id === itemId
-          ? { ...item, text, updatedAt: new Date().toISOString() }
-          : item,
-      ),
-    );
-  };
-
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!pendingDelete) return;
-    if (pendingDelete.kind === 'list') {
-      const remaining = lists.filter((list) => list.id !== pendingDelete.id);
-      onListsChange(remaining);
-      onItemsChange(items.filter((item) => item.listId !== pendingDelete.id));
-      if (activeList?.id === pendingDelete.id) {
-        setActiveListId(remaining[0]?.id ?? null);
+    setDeleting(true);
+    setActionError(null);
+    try {
+      if (pendingDelete.kind === 'list') {
+        await api.lists.remove(pendingDelete.id);
+        const remaining = lists.filter((list) => list.id !== pendingDelete.id);
+        setLists(remaining);
+        if (activeList?.id === pendingDelete.id) {
+          setItems([]);
+          setItemsLoading(remaining.length > 0);
+          setItemsError(null);
+          setActiveListId(remaining[0]?.id ?? null);
+        }
+      } else {
+        const existing = items.find((item) => item.id === pendingDelete.id);
+        await api.items.remove(pendingDelete.id);
+        setItems((current) =>
+          current.filter((item) => item.id !== pendingDelete.id),
+        );
+        if (existing && !existing.isDone) adjustOpenCount(existing.listId, -1);
       }
-    } else {
-      onItemsChange(items.filter((item) => item.id !== pendingDelete.id));
+      setPendingDelete(null);
+    } catch (error) {
+      setActionError(getErrorMessage(error));
+    } finally {
+      setDeleting(false);
     }
-    setPendingDelete(null);
+  };
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    setActionError(null);
+    try {
+      await onLogout();
+    } catch (error) {
+      setActionError(getErrorMessage(error));
+    } finally {
+      setLoggingOut(false);
+    }
+  };
+
+  const retryLists = () => {
+    setListsLoading(true);
+    setListsError(null);
+    setListsReload((version) => version + 1);
+  };
+
+  const retryItems = () => {
+    setItemsLoading(true);
+    setItemsError(null);
+    setItemsReload((version) => version + 1);
   };
 
   const firstName = user.email.split('@')[0].split(/[._-]/)[0] || 'there';
@@ -158,7 +250,7 @@ export function Workspace({
             <p className="sidebar-brand__name">saints to-do</p>
             <p className="sidebar-brand__caption">Your quiet workspace</p>
           </div>
-          <span className="sidebar-preview">preview</span>
+          <span className="sidebar-preview">connected</span>
         </div>
 
         <div className="sidebar-section-heading">
@@ -186,13 +278,23 @@ export function Workspace({
         )}
 
         <nav className="list-navigation" aria-label="Your lists">
-          {lists.length === 0 ? (
+          {listsLoading ? (
+            <Spinner label="Loading lists" />
+          ) : listsError ? (
+            <div className="sidebar-load-error" role="alert">
+              <span>{listsError}</span>
+              <button
+                type="button"
+                onClick={retryLists}
+              >
+                Retry
+              </button>
+            </div>
+          ) : lists.length === 0 ? (
             <p className="sidebar-empty">Create your first list to begin.</p>
           ) : (
             lists.map((list) => {
-              const listOpenCount = items.filter(
-                (item) => item.listId === list.id && !item.isDone,
-              ).length;
+              const listOpenCount = list.openCount ?? 0;
               const selected = activeList?.id === list.id;
               return (
                 <div
@@ -214,7 +316,13 @@ export function Workspace({
                       <button
                         type="button"
                         className="list-nav-item__select"
-                        onClick={() => setActiveListId(list.id)}
+                        onClick={() => {
+                          if (activeListId === list.id) return;
+                          setItems([]);
+                          setItemsLoading(true);
+                          setItemsError(null);
+                          setActiveListId(list.id);
+                        }}
                         aria-current={selected ? 'page' : undefined}
                       >
                         <span
@@ -271,16 +379,15 @@ export function Workspace({
           </span>
           <div className="sidebar-profile__text">
             <span className="sidebar-profile__name">{user.email}</span>
-            <span className="sidebar-profile__label">
-              Local preview account
-            </span>
+            <span className="sidebar-profile__label">Signed in</span>
           </div>
           <button
             className="icon-button icon-button--light"
             type="button"
-            aria-label="Log out of preview"
+            aria-label="Log out"
             title="Log out"
-            onClick={onLogout}
+            disabled={loggingOut}
+            onClick={() => void handleLogout()}
           >
             <LogoutIcon />
           </button>
@@ -298,7 +405,7 @@ export function Workspace({
             Your workspace
           </div>
           <div className="topbar-user">
-            <span className="topbar-user__mode">Local preview</span>
+            <span className="topbar-user__mode">Your account</span>
             <span className="avatar">{getInitials(user.email)}</span>
           </div>
         </header>
@@ -333,7 +440,7 @@ export function Workspace({
             <SummaryCard
               label="Completed"
               value={totalDone}
-              detail="Good work adds up"
+              detail="In the selected list"
               tone="green"
               icon={<DoneIcon />}
             />
@@ -384,7 +491,19 @@ export function Workspace({
               )}
             </div>
 
-            {activeList ? (
+            {listsLoading ? (
+              <Spinner label="Loading your lists" />
+            ) : listsError ? (
+              <div className="load-error" role="alert">
+                <p>{listsError}</p>
+                <Button
+                  variant="secondary"
+                  onClick={retryLists}
+                >
+                  Try again
+                </Button>
+              </div>
+            ) : activeList ? (
               <>
                 <div className="task-tools">
                   <label className="search-field">
@@ -454,7 +573,25 @@ export function Workspace({
                   </div>
                 </div>
 
-                {filteredItems.length > 0 ? (
+                {actionError && (
+                  <p className="workspace-action-error" role="alert">
+                    {actionError}
+                  </p>
+                )}
+
+                {itemsLoading ? (
+                  <Spinner label="Loading items" />
+                ) : itemsError ? (
+                  <div className="load-error" role="alert">
+                    <p>{itemsError}</p>
+                    <Button
+                      variant="secondary"
+                      onClick={retryItems}
+                    >
+                      Try again
+                    </Button>
+                  </div>
+                ) : filteredItems.length > 0 ? (
                   <ul className="item-list">
                     {filteredItems.map((item) => (
                       <ItemRow
@@ -501,8 +638,8 @@ export function Workspace({
                   />
                 )}
                 <p className="task-panel__footnote">
-                  <span aria-hidden="true">✓</span> Your changes are saved in
-                  this browser.
+                  <span aria-hidden="true">✓</span> Your changes are saved to
+                  your account.
                 </p>
               </>
             ) : (
@@ -517,6 +654,12 @@ export function Workspace({
               />
             )}
           </section>
+
+          {actionError && !activeList && (
+            <p className="workspace-action-error" role="alert">
+              {actionError}
+            </p>
+          )}
 
           <footer className="workspace-footer">
             <span>Saints To-Do</span>
@@ -534,10 +677,11 @@ export function Workspace({
         }
         message={
           pendingDelete?.kind === 'list'
-            ? `“${pendingDelete.label}” and its items will be removed from this browser.`
-            : `“${pendingDelete?.label ?? ''}” will be removed from this browser.`
+            ? `“${pendingDelete.label}” and its items will be deleted from your account.`
+            : `“${pendingDelete?.label ?? ''}” will be deleted from your account.`
         }
         confirmLabel="Delete"
+        loading={deleting}
         onCancel={() => setPendingDelete(null)}
         onConfirm={handleConfirmDelete}
       />
@@ -659,13 +803,12 @@ function SearchIcon() {
   );
 }
 
-function createId(): string {
-  return typeof crypto !== 'undefined' &&
-    typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : `local-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-}
-
 function getInitials(email: string): string {
   return email.slice(0, 1).toUpperCase();
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error
+    ? error.message
+    : 'Something went wrong. Please try again.';
 }

@@ -1,67 +1,97 @@
 import { useEffect, useState } from 'react';
 import { AuthScreen } from './components/AuthScreen';
+import { Button } from './components/Button';
+import { Spinner } from './components/Spinner';
 import { Workspace } from './components/Workspace';
-import { mockItems, mockLists } from './lib/mockData';
-import type { Item, List, User } from './lib/types';
-
-interface SavedWorkspace {
-  lists: List[];
-  items: Item[];
-}
-
-const STORAGE_KEY = 'saints-todo-prototype-v1';
-
-function readWorkspace(): SavedWorkspace {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved) as Partial<SavedWorkspace>;
-      if (Array.isArray(parsed.lists) && Array.isArray(parsed.items)) {
-        return { lists: parsed.lists, items: parsed.items };
-      }
-    }
-  } catch {
-    // Fall back to sample data when local storage is unavailable or invalid.
-  }
-  return { lists: mockLists, items: mockItems };
-}
+import { ApiError, api } from './lib/api';
+import type { User } from './lib/types';
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
-  const [workspace, setWorkspace] = useState<SavedWorkspace>(readWorkspace);
+  const [sessionLoading, setSessionLoading] = useState(true);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const [sessionCheck, setSessionCheck] = useState(0);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(workspace));
-    } catch {
-      // The prototype remains usable when browser storage is disabled.
-    }
-  }, [workspace]);
+    let active = true;
 
-  const handleAuthenticate = (email: string) => {
-    setUser({
-      id: `prototype-${Date.now()}`,
-      email,
-      createdAt: new Date().toISOString(),
-    });
+    api.auth
+      .me()
+      .then((currentUser) => {
+        if (active) setUser(currentUser);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        if (error instanceof ApiError && error.status === 401) {
+          setUser(null);
+          return;
+        }
+        setSessionError(
+          error instanceof Error
+            ? error.message
+            : 'Could not check your session. Please try again.',
+        );
+      })
+      .finally(() => {
+        if (active) setSessionLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [sessionCheck]);
+
+  const handleAuthenticated = (authenticatedUser: User) => {
+    setSessionError(null);
+    setUser(authenticatedUser);
   };
 
-  if (!user) {
-    return <AuthScreen onAuthenticated={handleAuthenticate} />;
+  const retrySessionCheck = () => {
+    setSessionLoading(true);
+    setSessionError(null);
+    setSessionCheck((value) => value + 1);
+  };
+
+  const handleLogout = async () => {
+    await api.auth.logout();
+    setUser(null);
+  };
+
+  if (sessionLoading) {
+    return (
+      <main className="app-loading">
+        <div className="app-loading__brand">
+          <span className="brand-mark" aria-hidden="true">
+            ✓
+          </span>
+          <span>saints to-do</span>
+        </div>
+        <Spinner label="Checking your account" />
+      </main>
+    );
   }
 
-  return (
-    <Workspace
-      user={user}
-      lists={workspace.lists}
-      items={workspace.items}
-      onListsChange={(lists) =>
-        setWorkspace((current) => ({ ...current, lists }))
-      }
-      onItemsChange={(items) =>
-        setWorkspace((current) => ({ ...current, items }))
-      }
-      onLogout={() => setUser(null)}
-    />
-  );
+  if (sessionError) {
+    return (
+      <main className="app-loading app-loading--error">
+        <div className="app-loading__brand">
+          <span className="brand-mark" aria-hidden="true">
+            ✓
+          </span>
+          <span>saints to-do</span>
+        </div>
+        <div className="app-loading__message" role="alert">
+          <h1>We couldn’t reach your workspace.</h1>
+          <p>{sessionError}</p>
+          <Button onClick={retrySessionCheck}>
+            Try again
+          </Button>
+        </div>
+      </main>
+    );
+  }
+
+  if (!user) return <AuthScreen onAuthenticated={handleAuthenticated} />;
+
+  return <Workspace key={user.id} user={user} onLogout={handleLogout} />;
 }
