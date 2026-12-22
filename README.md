@@ -1,48 +1,139 @@
 # Saints To-Do
 
-Saints To-Do is a team-built task management web application for personal lists
-and tasks. Accounts, private lists and tasks work end to end: the React app
-talks to the NestJS API, which stores data in PostgreSQL.
+Saints To-Do is a team-built task management web application. Each person signs
+in to a private workspace, organizes work into lists, and tracks the tasks in
+each one.
 
-## Features
+**Contents:** [What was built](#what-was-built) ·
+[Stack and hosting](#stack-and-hosting) · [Architecture](#architecture) ·
+[Run it locally](#run-it-locally) · [Configuration](#configuration) ·
+[Tests](#tests-and-checks) · [Troubleshooting](#troubleshooting) ·
+[Deployment](#deployment)
 
-- Email and password registration, login, logout, and seven-day sessions.
-- Private lists you can create, rename and delete, with open-task counts.
-- Tasks you can create, edit, complete, reopen, delete, filter and search.
-- Server-side authorization, so users can only access their own data.
-- Input validation, rate limiting and confirmation before deleting.
+## What was built
 
-## Technology
+- **Accounts:** email and password registration, login, logout, and seven-day
+  sessions that survive a page reload. Passwords are 12–128 characters.
+- **Lists:** create, rename and delete private lists, each showing its open-task
+  count.
+- **Tasks:** create, edit, complete, reopen and delete, with All, Open and Done
+  filters and text search.
+- **Safety:** every list and task is checked against the signed-in user, inputs
+  are validated, deletes ask for confirmation, and login attempts are rate
+  limited.
+- **Limits:** 100 lists per user, 500 tasks per list, 100 characters per list
+  name and 500 per task.
+- **Delivery:** database migrations, a judge demo account seed, CI, and a Render
+  Blueprint.
 
-- Frontend: React, TypeScript, Vite, and Tailwind CSS.
-- Backend: NestJS and TypeScript.
-- Database: PostgreSQL with Prisma ORM.
-- Tests: Vitest and Supertest.
-- Package manager: npm workspaces.
-- Hosting: Render, with Supabase PostgreSQL.
+## Stack and hosting
+
+| Area      | Technology                                       |
+| --------- | ------------------------------------------------ |
+| Frontend  | React 19, TypeScript, Vite, Tailwind CSS 4       |
+| Backend   | NestJS 11 on Express 5, TypeScript, Zod          |
+| Database  | PostgreSQL with Prisma ORM 7                     |
+| Security  | Argon2id, HttpOnly session cookies, Helmet       |
+| Tests     | Vitest, Supertest                                |
+| Tooling   | npm workspaces, Oxlint, Prettier, Docker Compose |
+| CI        | GitHub Actions                                   |
+| Hosting   | Render web service (free plan, Frankfurt)        |
+| Data host | Supabase PostgreSQL through the session pooler   |
+
+## Architecture
+
+### Production
+
+One Node process serves both the web app and the API, so the browser uses a
+single origin.
+
+```mermaid
+flowchart LR
+  Browser -->|HTTPS| Render
+  subgraph Render[Render web service]
+    Nest[NestJS]
+    Static[Built React app]
+    Nest -->|page routes and assets| Static
+  end
+  Nest -->|/api with Prisma| DB[(Supabase PostgreSQL)]
+  GitHub -->|deploy after CI passes| Render
+```
+
+### Local development
+
+```mermaid
+flowchart LR
+  Browser --> Vite[Vite dev server :5173]
+  Browser -->|/api with cookie| API[NestJS API :3000]
+  API --> DB[(PostgreSQL :15432)]
+```
+
+### Request flow
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant A as API
+  participant D as Database
+  B->>A: POST /api/auth/login
+  A->>D: Find user and verify Argon2id hash
+  A->>D: Store hashed session token
+  A-->>B: HttpOnly session cookie
+  B->>A: GET /api/lists (cookie)
+  A->>D: Check session, read this user's lists
+  A-->>B: Lists with open counts
+```
+
+### Data model
+
+```mermaid
+erDiagram
+  User ||--o{ Session : has
+  User ||--o{ List : owns
+  List ||--o{ Item : contains
+  User {
+    uuid id PK
+    string email UK
+    string passwordHash
+  }
+  Session {
+    uuid id PK
+    string tokenHash UK
+    datetime expiresAt
+  }
+  List {
+    uuid id PK
+    string name
+    uuid userId FK
+  }
+  Item {
+    uuid id PK
+    string text
+    boolean isDone
+    uuid listId FK
+  }
+```
+
+The full API contract is in [apps/api/README.md](./apps/api/README.md), and
+design notes are in [docs/architecture.md](./docs/architecture.md).
 
 ## Repository structure
 
 ```text
 .
 ├── apps/
-│   ├── api/                 # NestJS API and Prisma schema
+│   ├── api/                 # NestJS API, Prisma schema, migrations, tests
 │   └── web/                 # React/Vite frontend
-├── packages/
-│   └── shared/              # Reserved for shared contracts when needed
-├── docs/                    # Technical decisions and project notes
-├── .github/
-│   ├── workflows/ci.yml
-│   └── pull_request_template.md
+├── docker/                  # Creates the local test database
+├── docs/                    # Architecture notes
+├── packages/shared/         # Reserved for shared contracts
+├── .github/                 # CI workflow and PR template
 ├── .env.example
 ├── docker-compose.yml
 ├── render.yaml              # Render Blueprint
 ├── CONTRIBUTING.md
 └── README.md
 ```
-
-The shared folder is intentionally not an empty npm package. Add a workspace
-package there when the frontend and backend have real contracts to share.
 
 ## Team
 
@@ -54,78 +145,130 @@ package there when the frontend and backend have real contracts to share.
 | Namvula Hamisi      | Frontend Implementation and Testing |
 | Innocent Mbedegwana | Quality Assurance and Documentation |
 
-## Development setup
+## Run it locally
 
-Requirements:
+### Requirements
 
-- Node.js 20.19 or newer (Node.js 22 LTS recommended).
-- npm 9 or newer.
-- Docker with the Docker Compose plugin, or a local PostgreSQL server.
+- Node.js 20.19 or newer (22 LTS recommended) and npm 9 or newer.
+- Git.
+- Docker with the Compose plugin, or your own PostgreSQL server.
+- An internet connection for the first install, which downloads Prisma engines.
 
-1. Clone the repository and install dependencies:
+### Setup
+
+1. Clone and install:
 
    ```bash
    git clone https://github.com/Juniormaina/Saints-To-Do.git
    cd Saints-To-Do
-   npm install
+   npm ci
    ```
 
-2. Create your local environment file:
+2. Create the environment file. The example values work with the Docker
+   database as they are.
 
    ```bash
    cp .env.example .env
    ```
 
-   `.env` is ignored by Git. The example values are for local development only;
-   replace them as appropriate for your own PostgreSQL installation.
+   In Windows Command Prompt, use `copy .env.example .env`. The test and seed
+   commands that set variables inline (`NAME=value command`) need a Unix-style
+   shell such as Git Bash or WSL.
 
-3. Start the local PostgreSQL database if using Docker:
+3. Start PostgreSQL:
 
    ```bash
    npm run db:up
    ```
 
-4. Generate the Prisma client and apply the database schema:
+   Without Docker, create two empty databases, `saints_todo` and
+   `saints_todo_test`, and put their URLs in `DATABASE_URL` and
+   `TEST_DATABASE_URL`.
+
+4. Generate the Prisma client and apply the migrations:
 
    ```bash
    npm run db:generate
    npm run db:migrate
    ```
 
-   The Prisma schema is at `apps/api/prisma/schema.prisma`. It defines users,
-   sessions, lists and tasks.
+5. Start the API and the web app in two terminals:
 
-## Run locally
+   ```bash
+   npm run dev:api
+   ```
 
-In separate terminals, start the API and frontend:
+   ```bash
+   npm run dev:web
+   ```
+
+6. Open <http://localhost:5173> and register an account. The API health check is
+   at <http://localhost:3000/health>.
+
+### Optional demo account
 
 ```bash
-npm run dev:api
-npm run dev:web
+JUDGES_PASSWORD='choose-12-or-more-characters' npm run db:seed --workspace @saints/api
 ```
 
-The API listens on `http://localhost:3000` and the Vite development server on
-`http://localhost:5173`. Root `.env` settings can override the API port,
-frontend origin, database URL, and frontend API base URL. Passwords must be
-12–128 characters.
+Then sign in as `judges@example.com` with that password.
 
-API routes and data models are described in
-[apps/api/README.md](./apps/api/README.md), and the overall design in
-[docs/architecture.md](./docs/architecture.md).
+## Configuration
 
-## Checks and tests
+All local settings live in the root `.env` file, which Git ignores.
+
+| Variable            | Default                 | Purpose                                   |
+| ------------------- | ----------------------- | ----------------------------------------- |
+| `DATABASE_URL`      | Required                | Application database                      |
+| `TEST_DATABASE_URL` | Required for tests      | Separate database, name ending in `_test` |
+| `API_PORT`          | `3000`                  | API port (`PORT` overrides it)            |
+| `WEB_ORIGIN`        | `http://localhost:5173` | The only origin allowed to change data    |
+| `NODE_ENV`          | `development`           | `production` turns on Secure cookies      |
+| `TRUST_PROXY_HOPS`  | `0`                     | Reverse proxies in front of the API       |
+| `VITE_API_URL`      | See below               | Set only if the API is on another origin  |
+| `JUDGES_PASSWORD`   | Unset                   | Used only by the seed command             |
+
+Without `VITE_API_URL`, the web app calls `http://localhost:3000` in development
+and its own origin in production.
+
+## Commands
+
+| Command             | What it does                        |
+| ------------------- | ----------------------------------- |
+| `npm run dev:api`   | API with reload                     |
+| `npm run dev:web`   | Vite development server             |
+| `npm run build`     | Production build of both apps       |
+| `npm run db:studio` | Browse the database                 |
+| `npm run db:down`   | Stop the database, keeping its data |
+| `npm run format`    | Format with Prettier                |
+
+## Tests and checks
+
+With the database running:
 
 ```bash
 npm run format:check
 npm run lint
-npm test
+npm test            # API unit and end-to-end tests
+npm run test:e2e    # end-to-end tests only
 npm run build
 ```
 
-Run API end-to-end tests with `npm run test:e2e`. Both test commands need the
-test database named by `TEST_DATABASE_URL`. The web app has no automated tests
-yet. CI runs these checks, a production dependency audit and a Docker Compose
-validation.
+The tests migrate and **erase data in** `TEST_DATABASE_URL`, so never point it at
+data you want to keep. They cover authentication, ownership isolation, list and
+task rules, rate limiting and web app serving. The web app has no automated UI
+tests yet. CI also audits production dependencies and validates the Compose file.
+
+## Troubleshooting
+
+| Problem                          | What to do                                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `ORIGIN_REJECTED` (403)          | Open the app at exactly `WEB_ORIGIN`; `127.0.0.1` and other ports count as different origins      |
+| `Cannot find module` for Prisma  | Run `npm run db:generate`                                                                         |
+| Port 15432 already in use        | Change the port in `docker-compose.yml` and both database URLs                                    |
+| Test database does not exist     | It is created only with a new volume. `docker compose down -v` resets it and **deletes all data** |
+| Too many authentication attempts | Wait 15 minutes, or restart the API                                                               |
+| Web app cannot reach the server  | Check that `npm run dev:api` is running and `/health` responds                                    |
 
 ## Collaboration
 
