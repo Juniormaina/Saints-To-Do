@@ -24,3 +24,14 @@ body {
 * {
   box-sizing: border-box;
 }
+
+@layer base {
+  body {
+    background-color: #f8f7f4;
+    color: #0f1e36;
+  }
+}
+
+.font-serif-display {
+  font-family: 'Merriweather', Georgia, Cambria, serif;
+}
