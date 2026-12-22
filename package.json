@@ -10,6 +10,7 @@
     "npm": ">=9.0.0"
   },
   "overrides": {
+    "mysql2": "^3.27.0",
     "@prisma/config": {
       "effect": "3.22.1"
     }
