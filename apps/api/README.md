@@ -46,11 +46,10 @@ PrismaClient instance and PostgreSQL adapter. The pool is configured for up to
   `Content-Type: application/json`.
 - JSON request bodies are limited to 10 KB. Zod schemas reject unknown fields
   and validate resource IDs as UUIDs.
-- Auth routes are limited to 10 requests per IP per 15 minutes. Other API routes
-  are limited to 300 requests per IP per 15 minutes. The in-memory limiter is
+- Login and registration share a limit of 10 requests per IP per 15 minutes.
+  Other API routes, including `/api/auth/me` and logout, are limited to 300 requests per IP per 15 minutes. The in-memory limiter is
   process-local; use a shared rate-limit store if running multiple API
-  instances. The auth limit also counts `GET /api/auth/me`, which the web app
-  calls on every page load.
+  instances.
 - `TRUST_PROXY_HOPS` configures Express proxy trust. Set it to the actual
   number of trusted proxies in front of the API.
 
