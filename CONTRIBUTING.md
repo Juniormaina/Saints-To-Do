@@ -31,6 +31,9 @@ settings cannot be configured by files in this repository.
 
 See the root [README](./README.md) for the development setup and commands.
 
+CI runs on pull requests to `main` and `develop`, and on pushes to both. Render
+deploys `main` once those checks pass, so treat a merge to `main` as a release.
+
 Before submitting, run:
 
 ```bash
