@@ -83,9 +83,7 @@ export default function App() {
         <div className="app-loading__message" role="alert">
           <h1>We couldn’t reach your workspace.</h1>
           <p>{sessionError}</p>
-          <Button onClick={retrySessionCheck}>
-            Try again
-          </Button>
+          <Button onClick={retrySessionCheck}>Try again</Button>
         </div>
       </main>
     );

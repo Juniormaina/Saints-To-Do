@@ -283,10 +283,7 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
           ) : listsError ? (
             <div className="sidebar-load-error" role="alert">
               <span>{listsError}</span>
-              <button
-                type="button"
-                onClick={retryLists}
-              >
+              <button type="button" onClick={retryLists}>
                 Retry
               </button>
             </div>
@@ -496,10 +493,7 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
             ) : listsError ? (
               <div className="load-error" role="alert">
                 <p>{listsError}</p>
-                <Button
-                  variant="secondary"
-                  onClick={retryLists}
-                >
+                <Button variant="secondary" onClick={retryLists}>
                   Try again
                 </Button>
               </div>
@@ -584,10 +578,7 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
                 ) : itemsError ? (
                   <div className="load-error" role="alert">
                     <p>{itemsError}</p>
-                    <Button
-                      variant="secondary"
-                      onClick={retryItems}
-                    >
+                    <Button variant="secondary" onClick={retryItems}>
                       Try again
                     </Button>
                   </div>
