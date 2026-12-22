@@ -21,7 +21,7 @@ been implemented.
 - Database: PostgreSQL with Prisma ORM.
 - Tests: Jest and Supertest.
 - Package manager: npm workspaces.
-- Hosting: to be selected by the team; Render or another agreed platform.
+- Hosting: Render, with Supabase PostgreSQL.
 
 ## Repository structure
 
@@ -147,9 +147,19 @@ the password in source control or command history.
 The Prisma CLI and `tsx` runner are production dependencies so these commands
 are available after a production-only dependency install.
 
-The hosting platform has not been selected, so a live deployment cannot be
-configured from this repository alone. Configure the platform to serve the API
-over HTTPS, set `NODE_ENV=production`, `DATABASE_URL`, `WEB_ORIGIN`, and an
-appropriate `TRUST_PROXY_HOPS`, then run `prisma migrate deploy` during release.
+### Render and Supabase
+
+`render.yaml` defines one web service that serves both the API and the web app.
+
+1. In Supabase, create a project in an EU region close to Frankfurt. Under
+   **Connect**, copy the **Session pooler** string (port 5432) and append
+   `?uselibpqcompat=true&sslmode=require`. This encrypts the connection but does
+   not verify the server certificate.
+2. In Render, choose **New > Blueprint**, pick this repository and branch, and
+   paste the string as `DATABASE_URL` when asked.
+3. Each start applies pending migrations before the server boots. Check
+   `/health`, then register an account on the service URL.
+
+`WEB_ORIGIN` defaults to the Render URL. Set it if you add a custom domain.
 Production cookies use the `__Host-session` name and require HTTPS. Never use
 local example credentials in production.

@@ -11,7 +11,7 @@ export function originMiddleware(
   next: NextFunction,
 ): void {
   if (
-    !request.path.startsWith('/api/') ||
+    !request.path.toLowerCase().startsWith('/api/') ||
     !mutatingMethods.has(request.method)
   ) {
     next();

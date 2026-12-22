@@ -1,7 +1,10 @@
 // Every request sends the session cookie; mutating requests carry JSON.
 import type { Item, List, User } from './types';
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+// In production the API serves this app, so requests stay on the same origin.
+const API_URL =
+  import.meta.env.VITE_API_URL ??
+  (import.meta.env.DEV ? 'http://localhost:3000' : '');
 
 /** Error shape from the API: { error: { code, message, fields } }. */
 export class ApiError extends Error {

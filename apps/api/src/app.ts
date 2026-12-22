@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { env } from './config/env';
+import { serveWebApp } from './lib/web-app';
 import { configureApiMiddleware } from './lib/api-middleware';
 import { ApiExceptionFilter } from './middleware/api-exception.filter';
 
@@ -14,5 +15,6 @@ export async function createApp(): Promise<NestExpressApplication> {
   configureApiMiddleware(app);
   app.enableCors({ origin: env.WEB_ORIGIN, credentials: true });
   app.useGlobalFilters(new ApiExceptionFilter());
+  serveWebApp(app);
   return app;
 }
