@@ -1,4 +1,4 @@
-# Saints To-Do BACK END DOCUMENTATION
+# Saints The Folio BACK END DOCUMENTATION
 
 This document describes the implemented NestJS backend, its PostgreSQL data
 model, and the API contract used by the frontend. Unless noted otherwise, API

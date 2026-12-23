@@ -1,6 +1,6 @@
 # Architecture
 
-Saints To-Do is an npm-workspaces monorepo with two applications:
+Saints The Folio is an npm-workspaces monorepo with two applications:
 
 - `apps/web`: a React and TypeScript app built with Vite and Tailwind CSS.
 - `apps/api`: a NestJS and TypeScript API. Prisma owns the PostgreSQL schema and
