@@ -1,6 +1,6 @@
 # Contributing
 
-Saints To-Do is developed collaboratively by the Saints team. Keep `main`
+Saints The Folio is developed collaboratively by the Saints team. Keep `main`
 stable and use `develop` as the shared integration branch.
 
 ## Branch and pull request workflow
@@ -30,6 +30,9 @@ settings cannot be configured by files in this repository.
 ## Local development
 
 See the root [README](./README.md) for the development setup and commands.
+
+CI runs on pull requests to `main` and `develop`, and on pushes to both. Render
+deploys `main` once those checks pass, so treat a merge to `main` as a release.
 
 Before submitting, run:
 

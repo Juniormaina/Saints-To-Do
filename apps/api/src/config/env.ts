@@ -8,6 +8,7 @@ const environmentSchema = z
       .default('3000')
       .transform(Number)
       .pipe(z.number().int().min(1).max(65_535)),
+    PORT: z.coerce.number().int().min(1).max(65_535).optional(),
     WEB_ORIGIN: z.url().default('http://localhost:5173'),
     NODE_ENV: z
       .enum(['development', 'test', 'production'])
@@ -56,7 +57,11 @@ const environmentSchema = z
     }
   });
 
-const result = environmentSchema.safeParse(process.env);
+// Render sets RENDER_EXTERNAL_URL to the service's public URL.
+const result = environmentSchema.safeParse({
+  ...process.env,
+  WEB_ORIGIN: process.env.WEB_ORIGIN || process.env.RENDER_EXTERNAL_URL,
+});
 
 if (!result.success) {
   const details = result.error.issues

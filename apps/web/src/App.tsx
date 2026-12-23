@@ -64,7 +64,7 @@ export default function App() {
           <span className="brand-mark" aria-hidden="true">
             ✓
           </span>
-          <span>saints to-do</span>
+          <span>saints the folio</span>
         </div>
         <Spinner label="Checking your account" />
       </main>
@@ -78,7 +78,7 @@ export default function App() {
           <span className="brand-mark" aria-hidden="true">
             ✓
           </span>
-          <span>saints to-do</span>
+          <span>saints the folio</span>
         </div>
         <div className="app-loading__message" role="alert">
           <h1>We couldn’t reach your workspace.</h1>
