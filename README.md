@@ -7,9 +7,7 @@ each one.
 **Live app:** <https://saints-the-folio.onrender.com/>
 ##Demo video
 
-
 https://github.com/user-attachments/assets/770f997d-5ab8-4628-b349-de3a65ebf9ee
-
 
 **Contents:** [What was built](#what-was-built) ·
 [Known issues](#known-issues) ·
