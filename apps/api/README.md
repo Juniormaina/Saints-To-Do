@@ -1,4 +1,4 @@
-# Saints To-Do BACK END DOCUMENTATION
+# Saints The Folio BACK END DOCUMENTATION
 
 This document describes the implemented NestJS backend, its PostgreSQL data
 model, and the API contract used by the frontend. Unless noted otherwise, API
@@ -9,7 +9,9 @@ sessions.
 
 The API Back-end is a NestJS application running on the Express platform adapter.
 `src/app.ts` creates a configured application for both the server and tests;
-`src/main.ts` starts the HTTP listener. The code is grouped by feature:
+`src/main.ts` starts the HTTP listener. When `apps/web/dist` exists, the same
+process also serves the web app (`src/lib/web-app.ts`): page routes return
+`index.html`, while `/api` and `/health` stay with the API. The code is grouped by feature:
 
 ```text
 src/
@@ -34,8 +36,9 @@ PrismaClient instance and PostgreSQL adapter. The pool is configured for up to
 
 ### Request processing and security
 
-- Helmet sets HTTP security headers; API responses include
-  `Cache-Control: no-store`.
+- Helmet sets HTTP security headers. Responses include
+  `Cache-Control: no-store`, except the web app's static files; its hashed
+  assets are cached for a year.
 - CORS allows the configured `WEB_ORIGIN` and credentials. The frontend must
   send fetch requests with `credentials: 'include'` to use the session cookie.
 - `POST`, `PATCH`, and `DELETE` requests under `/api` must have an `Origin`
@@ -43,8 +46,8 @@ PrismaClient instance and PostgreSQL adapter. The pool is configured for up to
   `Content-Type: application/json`.
 - JSON request bodies are limited to 10 KB. Zod schemas reject unknown fields
   and validate resource IDs as UUIDs.
-- Auth routes are limited to 10 requests per IP per 15 minutes. Other API routes
-  are limited to 300 requests per IP per 15 minutes. The in-memory limiter is
+- Login and registration share a limit of 10 requests per IP per 15 minutes.
+  Other API routes, including `/api/auth/me` and logout, are limited to 300 requests per IP per 15 minutes. The in-memory limiter is
   process-local; use a shared rate-limit store if running multiple API
   instances.
 - `TRUST_PROXY_HOPS` configures Express proxy trust. Set it to the actual
@@ -188,15 +191,17 @@ statuses are:
 The API validates its environment at startup. The root `.env.example` contains
 local development values; do not use them for production.
 
-| Variable            | Required                                | Purpose                                                          |
-| ------------------- | --------------------------------------- | ---------------------------------------------------------------- |
-| `DATABASE_URL`      | Yes                                     | PostgreSQL URL for normal runtime and migrations                 |
-| `TEST_DATABASE_URL` | When `NODE_ENV=test`                    | Separate test database URL; database name must end in `_test`    |
-| `NODE_ENV`          | No; defaults to `development`           | `development`, `test`, or `production`; controls cookie settings |
-| `API_PORT`          | No; defaults to `3000`                  | HTTP listen port, 1–65535                                        |
-| `WEB_ORIGIN`        | No; defaults to `http://localhost:5173` | Exact allowed frontend origin for CORS and mutation checks       |
-| `TRUST_PROXY_HOPS`  | No; defaults to `0`                     | Number of trusted reverse proxy hops, 0–10                       |
-| `JUDGES_PASSWORD`   | For seed only                           | Password for the repeatable judge account; 12–128 characters     |
+| Variable              | Required                                | Purpose                                                          |
+| --------------------- | --------------------------------------- | ---------------------------------------------------------------- |
+| `DATABASE_URL`        | Yes                                     | PostgreSQL URL for normal runtime and migrations                 |
+| `TEST_DATABASE_URL`   | When `NODE_ENV=test`                    | Separate test database URL; database name must end in `_test`    |
+| `NODE_ENV`            | No; defaults to `development`           | `development`, `test`, or `production`; controls cookie settings |
+| `API_PORT`            | No; defaults to `3000`                  | HTTP listen port, 1–65535                                        |
+| `PORT`                | No; set by Render                       | Overrides `API_PORT`                                             |
+| `WEB_ORIGIN`          | No; defaults to `http://localhost:5173` | Exact allowed frontend origin for CORS and mutation checks       |
+| `TRUST_PROXY_HOPS`    | No; defaults to `0`                     | Number of trusted reverse proxy hops, 0–10                       |
+| `RENDER_EXTERNAL_URL` | No; set by Render                       | Used as `WEB_ORIGIN` when that is unset                          |
+| `JUDGES_PASSWORD`     | For seed only                           | Password for the repeatable judge account; 12–128 characters     |
 
 ## Local development and commands
 
@@ -234,19 +239,16 @@ The API test suite migrates and uses `TEST_DATABASE_URL`, never the normal
 
 ## Production release notes
 
-Run commands from `apps/api` with `DATABASE_URL`, `NODE_ENV=production`,
-`WEB_ORIGIN`, and `TRUST_PROXY_HOPS` configured by the hosting environment.
-Store `JUDGES_PASSWORD` in the provider's secret manager; do not commit it or
-include it in logs. Provision HTTPS at the host or reverse proxy before sending
-users to the API, because production session cookies are Secure.
+The repository deploys to Render with Supabase PostgreSQL; follow the steps in
+the [root README](../../README.md#deployment). `render.yaml` sets:
 
-```bash
-npm run db:migrate:deploy
-npx prisma db seed
-```
+| Step   | Command                                                                         |
+| ------ | ------------------------------------------------------------------------------- |
+| Build  | `npm ci --include=dev && npm run build`                                         |
+| Start  | `npm run db:migrate:deploy -w @saints/api && npm run start:prod -w @saints/api` |
+| Health | `GET /health`                                                                   |
 
-Apply migrations during the release phase before serving traffic. The selected
-hosting platform determines the HTTPS certificate, proxy topology, and process
-start command; configure those to match `NODE_ENV`, `TRUST_PROXY_HOPS`, and the
-API port. The rate limiter currently uses in-memory state and assumes a single
-API instance.
+Migrations run at start because Render's free plan has no pre-deploy step.
+`TRUST_PROXY_HOPS` is set to `1`; confirm rate limiting treats different clients
+separately on the live service. The rate limiter uses in-memory state and
+assumes a single API instance.

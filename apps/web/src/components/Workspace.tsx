@@ -247,7 +247,7 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
         <div className="sidebar-brand">
           <BrandMark />
           <div>
-            <p className="sidebar-brand__name">saints to-do</p>
+            <p className="sidebar-brand__name">saints the folio</p>
             <p className="sidebar-brand__caption">Your quiet workspace</p>
           </div>
           <span className="sidebar-preview">connected</span>
@@ -395,7 +395,7 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
         <header className="workspace-topbar">
           <div className="mobile-brand">
             <BrandMark />
-            <span>saints to-do</span>
+            <span>saints the folio</span>
           </div>
           <div className="topbar-date">
             <span className="topbar-date__dot" />
@@ -653,7 +653,7 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
           )}
 
           <footer className="workspace-footer">
-            <span>Saints To-Do</span>
+            <span>Saints The Folio</span>
             <span>Keep it simple. Keep it moving.</span>
           </footer>
         </div>

@@ -25,7 +25,10 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
 
   return (
     <main className="auth-page">
-      <section className="auth-visual" aria-label="Saints To-Do introduction">
+      <section
+        className="auth-visual"
+        aria-label="Saints The Folio introduction"
+      >
         <div className="auth-visual__top">
           <Brand />
           <span className="preview-pill preview-pill--light">
@@ -160,7 +163,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
 
 function Brand() {
   return (
-    <a className="brand-lockup" href="#home" aria-label="Saints To-Do home">
+    <a className="brand-lockup" href="#home" aria-label="Saints The Folio home">
       <span className="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 32 32" fill="none">
           <path

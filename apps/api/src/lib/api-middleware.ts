@@ -9,6 +9,10 @@ import { bodyParserErrorMiddleware } from '../middleware/body-parser-error.middl
 import { originMiddleware } from '../middleware/origin.middleware';
 import { sendApiError } from './api-error';
 
+// Only password attempts get the strict limit, not session checks or logout.
+const credentialPaths = ['/api/auth/login', '/api/auth/register'];
+const credentialPathPattern = /^\/auth\/(login|register)\/?$/i;
+
 const noStoreMiddleware: RequestHandler = (_request, response, next) => {
   response.setHeader('Cache-Control', 'no-store');
   next();
@@ -29,8 +33,7 @@ export function configureApiMiddleware(app: NestExpressApplication): void {
       limit: 300,
       standardHeaders: 'draft-8',
       legacyHeaders: false,
-      skip: (request) =>
-        request.path === '/auth' || request.path.startsWith('/auth/'),
+      skip: (request) => credentialPathPattern.test(request.path),
       handler: (_request, response) =>
         sendApiError(
           response,
@@ -41,7 +44,7 @@ export function configureApiMiddleware(app: NestExpressApplication): void {
     }),
   );
   app.use(
-    '/api/auth',
+    credentialPaths,
     rateLimit({
       windowMs: 15 * 60 * 1000,
       limit: 10,
