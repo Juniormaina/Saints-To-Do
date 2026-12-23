@@ -393,10 +393,6 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
 
       <main className="workspace-main">
         <header className="workspace-topbar">
-          <div className="mobile-brand">
-            <BrandMark />
-            <span>saints the folio</span>
-          </div>
           <div className="topbar-date">
             <span className="topbar-date__dot" />
             Your workspace
@@ -404,6 +400,16 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
           <div className="topbar-user">
             <span className="topbar-user__mode">Your account</span>
             <span className="avatar">{getInitials(user.email)}</span>
+            {/* The sidebar log out button is hidden on small screens. */}
+            <button
+              className="topbar-logout"
+              type="button"
+              disabled={loggingOut}
+              onClick={() => void handleLogout()}
+            >
+              <LogoutIcon />
+              Log out
+            </button>
           </div>
         </header>
 
