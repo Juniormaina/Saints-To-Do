@@ -1,6 +1,6 @@
-# Saints To-Do
+# Saints The Folio
 
-Saints To-Do is a team-built task management web application. Each person signs
+Saints The Folio is a team-built task management web application. Each person signs
 in to a private workspace, organizes work into lists, and tracks the tasks in
 each one.
 

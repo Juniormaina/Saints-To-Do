@@ -1,6 +1,6 @@
 # Contributing
 
-Saints To-Do is developed collaboratively by the Saints team. Keep `main`
+Saints The Folio is developed collaboratively by the Saints team. Keep `main`
 stable and use `develop` as the shared integration branch.
 
 ## Branch and pull request workflow
