@@ -662,6 +662,78 @@ a:focus-visible {
   display: none;
 }
 
+.account-trigger {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 9px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 4px;
+  background: transparent;
+  cursor: pointer;
+}
+.account-trigger:hover {
+  background: #f1f3f9;
+}
+.account-trigger--sidebar {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+.account-menu {
+  position: fixed;
+  inset: auto;
+  width: min(260px, calc(100vw - 24px));
+  margin: 0;
+  border: 1px solid #dfe3ea;
+  border-radius: 10px;
+  padding: 14px;
+  color: #44516a;
+  background: #fff;
+  box-shadow: 0 12px 30px rgb(30 40 70 / 16%);
+}
+.account-menu--top {
+  top: 58px;
+  right: 12px;
+}
+.account-menu--sidebar {
+  bottom: 62px;
+  left: 12px;
+}
+.account-menu__label {
+  margin: 0;
+  color: #8a94a2;
+  font-size: 11px;
+}
+.account-menu__email {
+  margin: 3px 0 12px;
+  font-size: 13px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.account-menu button {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid #dfe3ea;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #fff;
+}
+.account-menu button svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
 .workspace-main {
   min-width: 0;
 }

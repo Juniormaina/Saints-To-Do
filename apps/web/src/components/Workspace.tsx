@@ -371,13 +371,19 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
           <p>Small steps still move you forward.</p>
         </div>
         <div className="sidebar-profile">
-          <span className="avatar avatar--sidebar">
-            {getInitials(user.email)}
-          </span>
-          <div className="sidebar-profile__text">
-            <span className="sidebar-profile__name">{user.email}</span>
-            <span className="sidebar-profile__label">Signed in</span>
-          </div>
+          <button
+            className="account-trigger account-trigger--sidebar"
+            type="button"
+            popoverTarget="account-menu-sidebar"
+          >
+            <span className="avatar avatar--sidebar">
+              {getInitials(user.email)}
+            </span>
+            <span className="sidebar-profile__text">
+              <span className="sidebar-profile__name">{user.email}</span>
+              <span className="sidebar-profile__label">Signed in</span>
+            </span>
+          </button>
           <button
             className="icon-button icon-button--light"
             type="button"
@@ -391,6 +397,26 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
         </div>
       </aside>
 
+      {(['top', 'sidebar'] as const).map((place) => (
+        <div
+          key={place}
+          id={`account-menu-${place}`}
+          className={`account-menu account-menu--${place}`}
+          popover="auto"
+        >
+          <p className="account-menu__label">Signed in as</p>
+          <p className="account-menu__email">{user.email}</p>
+          <button
+            type="button"
+            disabled={loggingOut}
+            onClick={() => void handleLogout()}
+          >
+            <LogoutIcon />
+            Log out
+          </button>
+        </div>
+      ))}
+
       <main className="workspace-main">
         <header className="workspace-topbar">
           <div className="topbar-date">
@@ -398,8 +424,14 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
             Your workspace
           </div>
           <div className="topbar-user">
-            <span className="topbar-user__mode">Your account</span>
-            <span className="avatar">{getInitials(user.email)}</span>
+            <button
+              className="account-trigger"
+              type="button"
+              popoverTarget="account-menu-top"
+            >
+              <span className="topbar-user__mode">Your account</span>
+              <span className="avatar">{getInitials(user.email)}</span>
+            </button>
             {/* The sidebar log out button is hidden on small screens. */}
             <button
               className="topbar-logout"
