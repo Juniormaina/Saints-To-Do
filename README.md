@@ -4,7 +4,14 @@ Saints The Folio is a team-built task management web application. Each person si
 in to a private workspace, organizes work into lists, and tracks the tasks in
 each one.
 
+**Live app:** <https://saints-the-folio.onrender.com/>
+
+## Demo video
+
+https://github.com/user-attachments/assets/770f997d-5ab8-4628-b349-de3a65ebf9ee
+
 **Contents:** [What was built](#what-was-built) ·
+[Known issues](#known-issues) ·
 [Stack and hosting](#stack-and-hosting) · [Architecture](#architecture) ·
 [Run it locally](#run-it-locally) · [Configuration](#configuration) ·
 [Tests](#tests-and-checks) · [Troubleshooting](#troubleshooting) ·
@@ -25,6 +32,18 @@ each one.
   name and 500 per task.
 - **Delivery:** database migrations, a judge demo account seed, CI, and a Render
   Blueprint.
+
+## Known issues
+
+- There is no password reset or email verification.
+- Login rate limits are kept in memory, so they reset when the server restarts
+  and assume a single instance. Client detection behind Render's proxies
+  (`TRUST_PROXY_HOPS`) has not been verified.
+- The database connection is encrypted, but the Supabase server certificate is
+  not verified.
+- The free Render service sleeps when idle, so the first request can be slow.
+- The web app has no automated UI tests.
+- The judge account is shared, so its tasks may have been changed by others.
 
 ## Stack and hosting
 
