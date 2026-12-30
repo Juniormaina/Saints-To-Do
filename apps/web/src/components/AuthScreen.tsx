@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { AuthForm } from './AuthForm';
 import { Button } from './Button';
+import { api } from '../lib/api';
+import type { User } from '../lib/types';
 
 interface AuthScreenProps {
-  onAuthenticated: (email: string) => void;
+  onAuthenticated: (user: User) => void;
 }
 
 type AuthMode = 'login' | 'signup';
@@ -23,11 +25,14 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
 
   return (
     <main className="auth-page">
-      <section className="auth-visual" aria-label="Saints To-Do introduction">
+      <section
+        className="auth-visual"
+        aria-label="Saints The Folio introduction"
+      >
         <div className="auth-visual__top">
           <Brand />
           <span className="preview-pill preview-pill--light">
-            Local preview
+            Private by design
           </span>
         </div>
 
@@ -38,6 +43,17 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
             Keep your plans clear, your next step close, and the noise out of
             the way.
           </p>
+          {/* <div className="auth-illustration" aria-hidden="true">
+            <div className="auth-illustration__paper">
+              <span className="auth-illustration__paper-mark" />
+              <span className="auth-illustration__line auth-illustration__line--wide" />
+              <span className="auth-illustration__line" />
+              <span className="auth-illustration__line auth-illustration__line--short" />
+            </div>
+            <span className="auth-illustration__sun" />
+            <span className="auth-illustration__spark">✦</span>
+          </div> */}
+
           <div className="story-board" aria-hidden="true">
             <div className="story-board__heading">
               <span>Today</span>
@@ -66,7 +82,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
       <section className="auth-panel">
         <div className="auth-panel__mobile-brand">
           <Brand />
-          <span className="preview-pill">Prototype</span>
+          <span className="preview-pill">Secure account</span>
         </div>
         <div className="auth-card">
           <div className="auth-card__intro">
@@ -111,7 +127,13 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
           <AuthForm
             key={mode}
             mode={mode}
-            onSubmit={async (email) => onAuthenticated(email)}
+            onSubmit={async (email, password) => {
+              const authenticatedUser =
+                mode === 'login'
+                  ? await api.auth.login(email, password)
+                  : await api.auth.register(email, password);
+              onAuthenticated(authenticatedUser);
+            }}
             footer={
               <p className="auth-switch">
                 {mode === 'login' ? (
@@ -125,11 +147,11 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
 
           <div className="prototype-note">
             <span className="prototype-note__icon" aria-hidden="true">
-              i
+              ✓
             </span>
             <p>
-              Preview mode: account actions are simulated. Your lists and tasks
-              save in this browser until backend integration is added.
+              Your session uses an HttpOnly cookie. Lists and items are stored
+              in your account.
             </p>
           </div>
         </div>
@@ -141,7 +163,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
 
 function Brand() {
   return (
-    <a className="brand-lockup" href="#home" aria-label="Saints To-Do home">
+    <a className="brand-lockup" href="#home" aria-label="Saints The Folio home">
       <span className="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 32 32" fill="none">
           <path
