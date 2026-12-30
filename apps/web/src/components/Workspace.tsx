@@ -392,19 +392,13 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
           <p>Small steps still move you forward.</p>
         </div>
         <div className="sidebar-profile">
-          <button
-            className="account-trigger account-trigger--sidebar"
-            type="button"
-            popoverTarget="account-menu-sidebar"
-          >
-            <span className="avatar avatar--sidebar">
-              {getInitials(user.email)}
-            </span>
-            <span className="sidebar-profile__text">
-              <span className="sidebar-profile__name">{user.email}</span>
-              <span className="sidebar-profile__label">Signed in</span>
-            </span>
-          </button>
+          <span className="avatar avatar--sidebar">
+            {getInitials(user.email)}
+          </span>
+          <div className="sidebar-profile__text">
+            <span className="sidebar-profile__name">{user.email}</span>
+            <span className="sidebar-profile__label">Signed in</span>
+          </div>
           <button
             className="icon-button icon-button--light"
             type="button"
@@ -440,6 +434,10 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
 
       <main className="workspace-main">
         <header className="workspace-topbar">
+          <div className="mobile-brand">
+            <BrandMark />
+            <span>saints the folio</span>
+          </div>
           <div className="topbar-date">
             <span className="topbar-date__dot" />
             Your workspace
@@ -456,24 +454,8 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
             <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
           </button>
           <div className="topbar-user">
-            <button
-              className="account-trigger"
-              type="button"
-              popoverTarget="account-menu-top"
-            >
-              <span className="topbar-user__mode">Your account</span>
-              <span className="avatar">{getInitials(user.email)}</span>
-            </button>
-            {/* The sidebar log out button is hidden on small screens. */}
-            <button
-              className="topbar-logout"
-              type="button"
-              disabled={loggingOut}
-              onClick={() => void handleLogout()}
-            >
-              <LogoutIcon />
-              Log out
-            </button>
+            <span className="topbar-user__mode">Your account</span>
+            <span className="avatar">{getInitials(user.email)}</span>
           </div>
         </header>
 
